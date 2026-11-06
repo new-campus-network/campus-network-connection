@@ -35,7 +35,10 @@ function SignalArt() {
 }
 
 function App() {
-  const [scene, setScene] = useState(() => localStorage.getItem('network-preview-scene') === 'campus' ? 'campus' : 'home');
+  const [scene, setScene] = useState(() => {
+    const saved = localStorage.getItem('network-preview-scene');
+    return saved === 'home' || saved === 'campus' ? saved : null;
+  });
   const [page, setPage] = useState('overview');
   const [task, setTask] = useState(null);
   const [history, setHistory] = useState([]);
@@ -79,15 +82,24 @@ function App() {
   }
 
   const pages = campus ? [...navigation, ['campus', '校园连接', GraduationCap]] : navigation;
-  const title = pages.find(([id]) => id === page)?.[1];
+  const title = scene ? pages.find(([id]) => id === page)?.[1] : '选择网络场景';
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-icon"><Radio size={22}/></span><div>个人网络助手<small>NETWORK DESK</small></div></div>
+      {scene && <>
       <div className="nav-caption">工作区</div>
       <nav aria-label="工作区">
         {pages.map(([id, label, Icon]) => <button key={id} className={page === id ? 'nav active' : 'nav'} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}><Icon size={18}/>{label}{page === id && <span className="nav-dot"/>}</button>)}
       </nav>
-      <div className="sidebar-note"><ShieldCheck size={17}/><div><strong>本地工作区</strong><span>模拟数据 · 界面评审</span></div></div>
+      </>}
+      <div className="sidebar-bottom">
+        <div className="scene-label">网络场景</div>
+          <div className="switch" role="group" aria-label="网络场景">
+            <button aria-pressed={scene === 'home'} onClick={() => selectScene('home')}><House size={16}/> 家庭网络</button>
+            <button aria-pressed={campus} onClick={() => selectScene('campus')}><GraduationCap size={17}/> 校园网络</button>
+          </div>
+        <div className="sidebar-note"><ShieldCheck size={17}/><div><strong>本地工作区</strong><span>模拟数据 · 界面评审</span></div></div>
+      </div>
     </aside>
 
     <main>
@@ -96,14 +108,14 @@ function App() {
         <span className="preview"><span/> 界面预览</span>
       </header>
       <div className="content">
+        {!scene ? <section className="panel">
+          <h1>选择网络场景</h1>
+          <p>请先在侧栏选择家庭网络或校园网络。之后可随时切换。</p>
+        </section> : <>
         <div className="page-head">
           <div><div className="eyebrow"><span/> {campus ? 'CAMPUS NETWORK' : 'HOME NETWORK'}</div>
           <h1>{title}</h1>
           <p>{page === 'overview' ? (campus ? '查看校园网状态，确认认证与守护是否就绪。' : '看清网络状态，遇到断网时知道下一步。') : page === 'diagnosis' ? '从设备连接到互联网，逐层定位问题。' : page === 'history' ? '回看本次预览中的检查与复测。' : '集中查看校园网档案、认证与守护。'}</p></div>
-          <div className="switch" aria-label="网络场景">
-            <button aria-pressed={!campus} onClick={() => selectScene('home')}><House size={16}/> 家庭网络</button>
-            <button aria-pressed={campus} onClick={() => selectScene('campus')}><GraduationCap size={17}/> 校园网络</button>
-          </div>
         </div>
 
         {page === 'overview' && <>
@@ -157,6 +169,7 @@ function App() {
           <Status icon={ShieldCheck} title="校园守护" value="未启用" detail="等待认证与网络匹配"/>
         </div>}
 
+        </>}
         <footer><span><ShieldCheck size={15}/> 演示模式 · 使用模拟数据</span><span>桌面界面 · 评审版</span></footer>
       </div>
     </main>
