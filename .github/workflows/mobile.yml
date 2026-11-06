@@ -56,7 +56,7 @@ jobs:
   build-apk:
     name: 构建 Android APK (debug)
     permissions:
-      contents: write
+      contents: read
     # p4a 的 libffi 配方与 Ubuntu 24.04 的 autoconf 2.72/libtool 不兼容
     # (configure.ac: LT_SYS_SYMBOL_USCORE possibly undefined macro), 22.04 可正常构建
     runs-on: ubuntu-22.04
@@ -76,7 +76,7 @@ jobs:
           ls build_mobile
 
       - name: 仅在获选的模拟器验收构建中加入探针模块
-        if: inputs.run_emulator_acceptance_probe || github.event_name == 'push' || github.event_name == 'pull_request'
+        if: inputs.run_emulator_acceptance_probe || (github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'pull_request'
         run: cp mobile/android_acceptance.py build_mobile/
 
       - name: 准备固定版本 python-for-android 并补充 special-use 说明
@@ -224,7 +224,7 @@ jobs:
           test -n "$apk"
           release_apk="$RUNNER_TEMP/CampusNetManager-Android-${app_version}.apk"
           cp "$apk" "$release_apk"
-          sha256sum "$release_apk" > "$release_apk.sha256"
+          python scripts/make_checksum.py "$release_apk"
 
       - name: 启用 GitHub runner 的 KVM 权限
         run: |
@@ -244,7 +244,7 @@ jobs:
       - name: 在 Android API 36 模拟器安装并启动 APK
         uses: reactivecircus/android-emulator-runner@v2.38.0
         env:
-          RUN_EMULATOR_ACCEPTANCE_PROBE: ${{ inputs.run_emulator_acceptance_probe || github.event_name == 'push' || github.event_name == 'pull_request' }}
+          RUN_EMULATOR_ACCEPTANCE_PROBE: ${{ inputs.run_emulator_acceptance_probe || (github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'pull_request' }}
         with:
           api-level: 36
           target: google_apis
@@ -260,7 +260,8 @@ jobs:
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v7
         with:
-          name: 校园网连接管家-android-api36-debug-apk
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-android' || '校园网连接管家-android-api36-debug-apk' }}
+          if-no-files-found: error
           path: |
             ${{ runner.temp }}/CampusNetManager-Android-*.apk
             ${{ runner.temp }}/CampusNetManager-Android-*.apk.sha256
@@ -274,13 +275,3 @@ jobs:
             build_mobile/emulator-logcat.txt
             build_mobile/emulator-screen.png
           if-no-files-found: ignore
-
-      - name: 将 APK 和 SHA-256 发布为直接下载资产
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ${{ runner.temp }}/CampusNetManager-Android-*.apk
-            ${{ runner.temp }}/CampusNetManager-Android-*.apk.sha256
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

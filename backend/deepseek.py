@@ -1,0 +1,109 @@
+"""DeepSeek chat integration with locally enforced diagnostic tool permissions."""
+
+import json
+import ssl
+from urllib.error import URLError
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
+
+import certifi
+from jsonschema import ValidationError
+
+from backend.agent_tools import AgentTurn
+from contract.mock import ContractError, ROOT, SCHEMA, TERMINAL
+
+DESCRIPTIONS = {
+    "read_status": "读取当前场景、场景版本和最近一次本机网络观察。",
+    "start_light_diagnosis": "在用户授权本轮检测时，发起低流量本机网络检查。",
+    "read_task_evidence": "读取当前轮次授权任务的脱敏证据和下一步。",
+    "prepare_report": "整理已完成任务的脱敏诊断报告。",
+}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def complete(key, messages, tools):
+    request = Request(
+        "https://api.deepseek.com/chat/completions",
+        data=json.dumps({
+            "model": "deepseek-flash", "thinking": {"type": "disabled"},
+            "max_tokens": 600, "messages": messages, "tools": tools,
+        }).encode(),
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+    )
+    tls = HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where()))
+    with build_opener(NoRedirect(), tls).open(request, timeout=15) as response:
+        return json.load(response)["choices"][0]["message"]
+
+
+def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), scene_revision=None):
+    with service.condition:
+        if scene_revision is not None:
+            service.check_revision(scene_revision)
+        turn = AgentTurn(service, diagnosis_requested=diagnosis_requested, task_ids=task_ids)
+    status = turn.call("read_status", {})
+    evidence_ids = set()
+    messages = [
+        {"role": "system", "content": (
+            "你是本机网络助手。先用工具获取状态。用户授权检测时可发起诊断并读取证据。"
+            "使用证据 ID 引用检测，区分观察与推测。只有应用本身可以执行修复。"
+            f"当前 sceneRevision 为 {status['sceneRevision']}。"
+        )},
+        {"role": "user", "content": prompt},
+    ]
+    catalog = json.loads((ROOT / "agent-tools.json").read_text(encoding="utf-8"))
+    tools = [
+        {"type": "function", "function": {
+            "name": entry["name"], "description": DESCRIPTIONS[entry["name"]],
+            "parameters": SCHEMA["$defs"][entry["inputSchema"]["$ref"].split("/")[-1]],
+        }}
+        for entry in catalog["tools"]
+        if diagnosis_requested or entry["name"] != "start_light_diagnosis"
+    ]
+    if key:
+        try:
+            for _ in range(6):
+                message = complete(key, messages, tools)
+                calls = message.get("tool_calls") or []
+                if not calls:
+                    answer = message.get("content")
+                    if isinstance(answer, str) and answer.strip():
+                        turn.call("read_status", {})
+                        return {"text": answer, "source": "deepseek", "evidenceIds": sorted(evidence_ids),
+                                "taskIds": sorted(turn.task_ids)}
+                    break
+                messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
+                for call in calls:
+                    try:
+                        function = call["function"]
+                        name = function["name"]
+                        result = turn.call(name, json.loads(function["arguments"]))
+                        if name == "start_light_diagnosis":
+                            task_id = result["taskId"]
+                            with service.condition:
+                                service.condition.wait_for(
+                                    lambda: service.revision != turn.revision
+                                    or service.get_task(task_id)["state"] in TERMINAL,
+                                    timeout=16,
+                                )
+                            result = turn.call("read_task_evidence", {"taskId": task_id})
+                        evidence_ids.update(item["evidenceId"] for item in result.get("evidence", []))
+                    except ContractError as error:
+                        result = {"error": error.code}
+                    except (ValueError, ValidationError):
+                        result = {"error": "INVALID_INPUT"}
+                    messages.append({"role": "tool", "tool_call_id": call["id"],
+                                     "content": json.dumps(result, ensure_ascii=False)})
+        except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
+            pass
+    status = turn.call("read_status", {})
+    if turn.diagnosis_requested:
+        turn.call("start_light_diagnosis", {
+            "sceneRevision": status["sceneRevision"], "params": {"symptom": "no_internet"},
+        })
+    summary = {"unknown": "当前网络状态尚未检测。", "normal": "最近一次外网检测正常。",
+               "abnormal": "最近一次外网检测异常。"}
+    return {"text": "模型暂不可用。" + summary[status["connection"]], "source": "local",
+            "evidenceIds": sorted(evidence_ids), "taskIds": sorted(turn.task_ids)}

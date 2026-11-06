@@ -1,0 +1,118 @@
+import { useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+
+const network = (operation, payload = {}) => invoke('network', { operation, payload });
+export const activeTask = task => ['queued', 'running', 'cancelling'].includes(task?.state);
+export const taskNames = { diagnose: '网络检查', speed: '测速', campus_auth: '校园认证', campus_guard: '校园守护' };
+export const taskStates = { queued: '等待中', running: '运行中', cancelling: '正在取消', cancelled: '已取消', succeeded: '已完成', partial: '部分完成', failed: '失败' };
+export const observations = { normal: '正常', abnormal: '异常', unknown: '待检测' };
+export const guardStates = { inactive: '未启用', running: '运行中', paused: '已暂停' };
+
+export function useDesktopNetwork(enabled) {
+  const [status, setStatus] = useState(null);
+  const [capabilities, setCapabilities] = useState([]);
+  const [task, setTask] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function refresh() {
+    const [nextStatus, nextCapabilities] = await Promise.all([network('status'), network('capabilities')]);
+    setStatus(nextStatus);
+    setCapabilities(nextCapabilities.capabilities);
+  }
+
+  useEffect(() => {
+    if (enabled) refresh().catch(error => setError(String(error)));
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!task) return;
+    if (!activeTask(task)) {
+      setHistory(records => records.some(record => record.taskId === task.taskId) ? records : [task, ...records]);
+      return;
+    }
+    if (busy) return;
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const snapshot = await network('snapshot', { taskId: task.taskId });
+        if (!current) return;
+        if (!activeTask(snapshot)) {
+          const nextStatus = await network('status');
+          if (!current) return;
+          setStatus(nextStatus);
+        }
+        setTask(snapshot);
+      } catch (error) {
+        if (current) {
+          setTask(null);
+          setError(String(error));
+        }
+      }
+    }, 350);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [task, busy]);
+
+  async function run(work) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      return await work();
+    } catch (error) {
+      setError(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    status, task, history, busy, error, notice,
+    blocked: !status || busy || activeTask(task),
+    available: kind => capabilities.some(item => item.kind === kind && item.available),
+    retry: () => run(refresh),
+    selectScene: scene => run(async () => {
+      const nextStatus = await network('scene', { scene, expectedRevision: status.sceneRevision });
+      setTask(null);
+      setStatus(nextStatus);
+      setCapabilities([]);
+      await refresh();
+    }),
+    start: kind => run(async () => {
+      const result = await network('task', {
+        kind, sceneRevision: status.sceneRevision,
+        params: kind === 'diagnose' ? { symptom: 'no_internet' } : {},
+      });
+      setTask(result);
+      if (!activeTask(result)) await refresh();
+    }),
+    cancel: () => run(async () => {
+      setTask(await network('cancel', { taskId: task.taskId }));
+      await refresh();
+    }),
+    ask: (prompt, diagnosisRequested) => run(async () => {
+      const reply = await network('chat', { prompt, sceneRevision: status.sceneRevision, diagnosisRequested });
+      if (reply.taskIds.length) {
+        setTask(await network('snapshot', { taskId: reply.taskIds[0] }));
+        await refresh();
+      }
+      return reply;
+    }),
+    confirm: (action, enabled) => run(async () => {
+      const result = await network('confirm', {
+        action, target: 'local', params: { enabled }, sceneRevision: status.sceneRevision,
+      });
+      if (result) {
+        setTask(result);
+        if (!activeTask(result)) await refresh();
+      } else {
+        setNotice('已取消，未执行校园操作。');
+      }
+    }),
+  };
+}

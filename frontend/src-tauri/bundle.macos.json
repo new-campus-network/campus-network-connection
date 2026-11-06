@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "externalBin": ["binaries/network-sidecar"],
+    "icon": ["icons/icon.png"],
+    "macOS": { "signingIdentity": "-" }
+  }
+}
