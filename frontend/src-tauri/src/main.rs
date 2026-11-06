@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use hmac::{Hmac, Mac};
 use rand::{rngs::OsRng, RngCore};
 use serde_json::{json, Value};
@@ -40,6 +42,12 @@ impl Sidecar {
             }
             Command::new(executable)
         };
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
         command.stdin(Stdio::piped());
         Self::start_with(command)
     }
@@ -209,23 +217,27 @@ async fn network(
     .map_err(|_| "本机操作中断".to_string())?
 }
 
-struct BundleSmoke(bool);
+struct BundleSmoke(Option<std::path::PathBuf>);
 
 #[tauri::command]
 fn bundle_smoke_result(app: tauri::AppHandle, passed: bool) -> Result<(), String> {
-    if !app.state::<BundleSmoke>().0 {
-        return Err("Bundle smoke test is disabled".into());
-    }
+    let smoke = app.state::<BundleSmoke>();
+    let path = smoke.0.as_ref().ok_or("Bundle smoke test is disabled")?;
     let service = app.state::<Sidecar>();
-    println!("BUNDLE_SMOKE passed={passed} port={}", service.port);
+    std::fs::write(
+        path,
+        format!("BUNDLE_SMOKE passed={passed} port={}", service.port),
+    )
+    .map_err(|error| error.to_string())?;
     app.exit(if passed { 0 } else { 1 });
     Ok(())
 }
 
 fn main() {
-    let smoke = std::env::var_os("CNM_BUNDLE_SMOKE").is_some();
+    let report = std::env::var_os("CNM_BUNDLE_SMOKE").map(std::path::PathBuf::from);
+    let smoke = report.is_some();
     tauri::Builder::default()
-        .manage(BundleSmoke(smoke))
+        .manage(BundleSmoke(report))
         .on_page_load(move |webview, payload| {
             if smoke && payload.event() == tauri::webview::PageLoadEvent::Finished {
                 webview

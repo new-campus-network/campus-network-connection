@@ -27,6 +27,6 @@ codesign --force --sign - --preserve-metadata=entitlements,requirements,flags "$
 codesign --verify --deep --strict "$bundle"
 mkdir -p dist/network-desk
 version=$("$python_bin" -c 'import json; print(json.load(open("frontend/src-tauri/tauri.conf.json"))["version"])')
-archive="dist/network-desk/NetworkDesk-macOS-arm64-v$version.zip"
+archive="dist/network-desk/NetworkDesk-macOS-arm64-v${version%.0.0}.zip"
 ditto -c -k --sequesterRsrc --keepParent "$bundle" "$archive"
 "$python_bin" scripts/make_checksum.py "$archive"

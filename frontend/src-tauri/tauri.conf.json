@@ -1,6 +1,6 @@
 {
   "productName": "个人网络助手",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "com.campusnettools.networkdesk",
   "build": {
     "beforeDevCommand": "npm run dev -- --host 127.0.0.1 --port 1420 --strictPort",

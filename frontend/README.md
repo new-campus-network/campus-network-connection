@@ -49,4 +49,6 @@ python3.12 scripts/check_network_desk_bundle.py dist/network-desk/*.zip
 
 ZIP 包含应用及内置 Python 服务，启动时无需源码、虚拟环境或系统 Python。退出时桌面程序关闭服务的 stdin，服务停止监听。签名为 ad-hoc，跨机器分发受 macOS Gatekeeper 设置影响。
 
-GitHub 的 **Network Desk macOS preview** 工作流为 PR 生成候选产物。合并后推送 `network-desk-vX.Y.Z` 标签，工作流先从 ZIP 解压并验收 WebView IPC 和退出，再分发为独立的 macOS 预发布版本。
+Windows x64 使用便携 ZIP。解压到可写文件夹后打开 `NetworkDesk.exe`，并保留同目录的 `network-sidecar.exe`。系统需要 WebView2 Runtime。Windows 构建脚本会用当前用户的临时自签名证书签署两个 EXE，运行时可能显示 SmartScreen 提示。
+
+GitHub 的 **Network Desk desktop distribution** 工作流为 PR 构建两端候选包。合并后推送 `network-desk-v1` 标签，工作流对两个 ZIP 分别做解包、启动、WebView IPC 和退出验收，通过后将两个平台的包和 SHA-256 校验文件一起发布为 **个人网络助手 v1**。应用内部版本使用 `1.0.0`。
