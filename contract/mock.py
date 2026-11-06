@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import signal
+from socketserver import TCPServer
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -28,6 +29,14 @@ def validate(name, value):
 
 def now():
     return datetime.now(timezone.utc)
+
+
+class LoopbackHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer normally reverse-resolves the bind address. The local IPC
+        # service already has a numeric loopback address and needs no DNS.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class ContractError(Exception):
@@ -314,7 +323,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", choices=FIXTURES, default="dns_failure")
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.service = MockService(args.fixture)
         parent_token = os.environ.get("CNM_SESSION_TOKEN")
         server.token = parent_token or secrets.token_urlsafe(32)

@@ -8,11 +8,10 @@ import signal
 import sys
 import threading
 from datetime import timedelta
-from http.server import ThreadingHTTPServer
 
 from backend.campus import load_guard, sign_confirmation
 from backend.deepseek import chat
-from contract.mock import ContractError, Handler, TERMINAL, now, validate
+from contract.mock import ContractError, Handler, LoopbackHTTPServer, TERMINAL, now, validate
 from core import auth, common, netinfo, speed
 
 
@@ -365,7 +364,7 @@ class LocalHandler(Handler):
 def main(*, watch_parent=False):
     if not (common.IS_MACOS or common.IS_WINDOWS):
         raise SystemExit("The network sidecar supports macOS and Windows.")
-    with ThreadingHTTPServer(("127.0.0.1", 0), LocalHandler) as server:
+    with LoopbackHTTPServer(("127.0.0.1", 0), LocalHandler) as server:
         key = os.environ.pop("CNM_CONFIRMATION_KEY", "")
         allow_http = os.environ.pop("CNM_ALLOW_LEGACY_CAMPUS_HTTP", "") == "1"
         guard = load_guard(allow_legacy_http=allow_http) if len(key) >= 32 else None

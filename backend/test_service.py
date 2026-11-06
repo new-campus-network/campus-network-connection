@@ -1,21 +1,21 @@
 import json
 import threading
 import unittest
-from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from backend.agent_tools import AgentTurn
-from backend.desktop import confirm_action
 from backend.campus import CampusGuard, sign_confirmation
+from backend.desktop import confirm_action
 from backend.service import LocalHandler, NetworkService
-from contract.mock import ContractError
+from contract.mock import ContractError, LoopbackHTTPServer
 
 
 class ServiceTest(unittest.TestCase):
     def setUp(self):
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), LocalHandler)
+        with patch("socket.getfqdn", side_effect=AssertionError("Loopback startup tried to resolve DNS")):
+            self.server = LoopbackHTTPServer(("127.0.0.1", 0), LocalHandler)
         self.server.token = "test-token"
         self.server.chat_slot = threading.Lock()
         self.server.model_key = None
