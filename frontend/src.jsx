@@ -78,9 +78,9 @@ function App() {
     setPage('overview');
   }
 
-  function start(retest = false) {
+  function start(retest = false, destination = 'diagnosis') {
     setTask({ id: crypto.randomUUID(), scene, step: 0, retest, status: 'running', time: new Date() });
-    setPage('diagnosis');
+    setPage(destination);
   }
 
   function cancel() {
@@ -197,7 +197,16 @@ function App() {
           key={scene}
           context={[campus ? '校园网络' : '家庭网络', agentSource].filter(Boolean).join(' · ')}
           latestResult={latestCheck && resultLabel(latestCheck)}
-          onCheck={() => running ? setPage('diagnosis') : start()}
+          task={task && {
+            ...task,
+            text: running ? `正在检查 ${stages[task.step]}（${task.step + 1}/${stages.length}）`
+              : task.status === 'issue' ? '网关可达，DNS 请求超时，外网访问证据不足。'
+              : task.status === 'clear' ? '设备、网关、DNS 和外网访问均通过模拟检测。'
+              : '检测已取消。',
+          }}
+          onCheck={retest => start(retest, 'agent')}
+          onCancel={cancel}
+          onSettings={() => setPage('settings')}
         /></div>
         <FeatureSections page={page} campus={campus}/>
         </>}

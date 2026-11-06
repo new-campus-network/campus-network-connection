@@ -165,3 +165,22 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
   .sidebar nav { overflow-x: auto; }
   .sidebar .nav { min-width: 78px; white-space: nowrap; }
 }
+.agent-chat {
+  min-height: min(570px, 68dvh);
+  grid-template-rows: auto minmax(150px, 1fr) auto;
+}
+.agent-chat .chat-log {
+  align-content: start;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.chat-compose { display: grid; width: 100%; gap: 8px; align-self: end; }
+.chat-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.chat-actions p { flex-basis: 100%; }
+.chat-tool { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.chat-log .chat-tool p { background: transparent; padding: 5px 0; }
+.chat-actions button:disabled { opacity: .5; cursor: default; }

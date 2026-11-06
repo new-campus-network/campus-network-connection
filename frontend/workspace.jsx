@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const modules = {
   campus: [
@@ -27,15 +27,13 @@ const modules = {
     ['脱敏报告', '预览和导出检测条件、诊断证据、处理步骤与复测结果。'],
   ],
   settings: [
+    ['模型接入', '接入模型后，助手可根据对话选择应用提供的检测工具，并在用户确认后发起修复。'],
     ['通知与后台运行', '配置通知、托盘和开机自启。'],
     ['档案与凭据', '导入或导出档案，管理本机受保护的凭据。'],
     ['历史与更新', '管理历史清理、应用更新和版本信息。'],
     ['首次使用与支持检查', '查看平台、权限、网络适配及可用能力。'],
   ],
-  agent: [
-    ['计划与操作确认', '展示检查计划、证据和建议。涉及节点切换、共享或授权时，先预览目标与影响，再请求确认。'],
-    ['执行与回顾', '查看操作进度，取消任务，复测并整理脱敏报告。'],
-  ],
+
 };
 
 export function FeatureSections({ page, campus }) {
@@ -48,35 +46,61 @@ export function FeatureSections({ page, campus }) {
   </div>;
 }
 
-export function AgentChat({ context, latestResult, onCheck }) {
+export function AgentChat({ context, task, latestResult, onCheck, onCancel, onSettings }) {
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState([]);
+  const [repairChoice, setRepairChoice] = useState(null);
+  const log = useRef(null);
+  const running = task?.status === 'running';
+  const repairPending = task?.status === 'issue' && repairChoice !== task.id;
 
-  function send(event) {
-    event.preventDefault();
-    const question = draft.trim();
-    if (!question) return;
+  useEffect(() => {
+    if (log.current?.clientHeight) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, task, repairChoice]);
+
+  function ask(question) {
     const reply = latestResult
-      ? `当前场景的最近检查结果为「${latestResult}」。可以打开检查与修复查看证据，或重新运行检查。`
-      : '当前场景还没有检查结果。可以先运行一次网络检查，再回来查看诊断结果。';
+      ? `最近一次模拟检查：${latestResult}。可以再次调用检测工具，查看各项检查结果。`
+      : '我还没有当前场景的检查结果。可以运行检测，查看设备连接、网关、DNS 和外网状态。';
     setMessages(previous => [...previous, { question, reply }]);
     setDraft('');
   }
 
-  return <section className="panel agent-chat">
-    <div className="panel-head"><h2>Agent 对话</h2><span className="badge">规则演示</span></div>
-    <p>当前上下文 · {context}</p>
-    <div className="chat-log" role="log" aria-label="助手对话">
-      <p>可以描述遇到的网络问题，或运行一次检查，让助手参考当前场景的结果。</p>
+  return <section className="panel agent-chat" aria-labelledby="agent-title">
+    <header className="panel-head">
+      <div><h2 id="agent-title">网络助手对话</h2><p>{context} · 模拟数据</p></div>
+      <button className="secondary" onClick={onSettings}>模型未连接 · 前往设置</button>
+    </header>
+    <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
+      <p><strong>网络助手</strong> 你可以问我当前网络状态，或在这里查看检测、修复确认和复测。当前对话使用本地规则演示。</p>
       {messages.map(({ question, reply }, index) => <React.Fragment key={index}>
         <p className="chat-user"><strong>你</strong> {question}</p>
         <p><strong>网络助手</strong> {reply}</p>
       </React.Fragment>)}
+      {task && <div className="chat-tool">
+        <strong>工具 · {task.retest ? '网络复测' : '轻量网络检测'}</strong>
+        <p>{task.text}</p>
+        {running && <button className="secondary" onClick={onCancel}>取消检测</button>}
+        {repairPending && <div className="chat-actions">
+          <p>建议重新连接当前 Wi-Fi。实际执行可能短暂中断本机网络。此处可确认模拟修复并查看复测结果。</p>
+          <button className="primary" onClick={() => onCheck(true)}>确认模拟修复并复测</button>
+          <button className="secondary" onClick={() => setRepairChoice(task.id)}>暂不修复</button>
+        </div>}
+        {task.status === 'issue' && !repairPending && <p>已跳过本次修复。</p>}
+      </div>}
     </div>
-    <form onSubmit={send} className="chat-form">
-      <input aria-label="描述网络问题" placeholder="例如：网页打不开，先检查哪里？" value={draft} onChange={event => setDraft(event.target.value)}/>
-      <button className="primary" disabled={!draft.trim()}>发送</button>
-    </form>
-    <button className="secondary" onClick={onCheck}>查看或运行网络检查</button>
+    <div className="chat-compose">
+      <div className="chat-actions">
+        <button className="secondary" onClick={() => ask('当前网络状态怎么样？')}>查询网络状态</button>
+        <button className="secondary" disabled={running} onClick={() => onCheck(false)}>运行网络检测</button>
+      </div>
+      <form onSubmit={event => {
+        event.preventDefault();
+        if (draft.trim()) ask(draft.trim());
+      }} className="chat-form">
+        <input aria-label="描述网络问题" placeholder="描述你遇到的网络问题…" value={draft} onChange={event => setDraft(event.target.value)}/>
+        <button className="primary" disabled={!draft.trim()}>发送</button>
+      </form>
+    </div>
   </section>;
 }
