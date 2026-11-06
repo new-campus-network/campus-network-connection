@@ -1,0 +1,966 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "INVALID_INPUT",
+            "UNSUPPORTED_CAPABILITY",
+            "PERMISSION_REQUIRED",
+            "STALE_SCENE",
+            "CONFIRMATION_REQUIRED",
+            "ACTION_CONFLICT",
+            "PROBE_TIMEOUT",
+            "NOT_FOUND",
+            "UNAUTHENTICATED"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "details": {
+          "type": "object",
+          "properties": {
+            "currentRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "requestId",
+        "retryable",
+        "details"
+      ],
+      "additionalProperties": false
+    },
+    "Status": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "enum": [
+            "unselected",
+            "home",
+            "campus"
+          ]
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "connection": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "abnormal",
+            "unknown"
+          ]
+        },
+        "gateway": {
+          "$ref": "#/$defs/NetworkField"
+        },
+        "ssid": {
+          "$ref": "#/$defs/NetworkField"
+        },
+        "guard": {
+          "type": "string",
+          "enum": [
+            "inactive",
+            "paused",
+            "running"
+          ]
+        }
+      },
+      "required": [
+        "scene",
+        "sceneRevision",
+        "observedAt",
+        "connection",
+        "gateway",
+        "ssid",
+        "guard"
+      ],
+      "additionalProperties": false
+    },
+    "NetworkField": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reason": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "value",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "null"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "PERMISSION_REQUIRED",
+                "UNSUPPORTED_CAPABILITY",
+                "NETWORK_UNVERIFIED",
+                "NOT_OBSERVED"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Capabilities": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": [
+            "macos",
+            "windows",
+            "mock"
+          ]
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "diagnose",
+                  "campus_auth",
+                  "campus_guard",
+                  "report",
+                  "speed"
+                ]
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "PERMISSION_REQUIRED",
+                      "UNSUPPORTED_CAPABILITY",
+                      "NETWORK_UNVERIFIED",
+                      "NOT_OBSERVED"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "available",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "platform",
+        "sceneRevision",
+        "capabilities"
+      ],
+      "additionalProperties": false
+    },
+    "SceneChange": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "enum": [
+            "home",
+            "campus"
+          ]
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "scene",
+        "expectedRevision"
+      ],
+      "additionalProperties": false
+    },
+    "TaskCreate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "diagnose"
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "symptom": {
+                  "type": "string",
+                  "enum": [
+                    "no_internet"
+                  ]
+                }
+              },
+              "required": [
+                "symptom"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "sceneRevision",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "campus_auth"
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "sceneRevision",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "speed"
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "sceneRevision",
+            "params"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Task": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "diagnose",
+            "campus_auth",
+            "campus_guard",
+            "speed"
+          ]
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "cancelling",
+            "cancelled",
+            "succeeded",
+            "failed",
+            "partial"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "nextSteps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "executedActions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "campus_guard",
+              "campus_auth"
+            ]
+          }
+        }
+      },
+      "required": [
+        "taskId",
+        "kind",
+        "sceneRevision",
+        "state",
+        "evidence",
+        "nextSteps",
+        "executedActions"
+      ],
+      "additionalProperties": false
+    },
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "evidenceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targetLabel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "fixture",
+            "system",
+            "probe"
+          ]
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "abnormal",
+            "unknown"
+          ]
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "measurement": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "PERMISSION_REQUIRED",
+                "UNSUPPORTED_CAPABILITY",
+                "NETWORK_UNVERIFIED",
+                "NOT_OBSERVED"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "evidenceId",
+        "targetLabel",
+        "source",
+        "result",
+        "observedAt",
+        "measurement",
+        "unit",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "PreviewRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "campus_guard",
+            "campus_auth"
+          ]
+        },
+        "target": {
+          "const": "local"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "action",
+        "target",
+        "params",
+        "sceneRevision"
+      ],
+      "additionalProperties": false
+    },
+    "Preview": {
+      "type": "object",
+      "properties": {
+        "previewId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "impact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "originalState": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "previewId",
+        "sceneRevision",
+        "impact",
+        "originalState",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "Execute": {
+      "type": "object",
+      "properties": {
+        "previewId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confirmation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "previewId",
+        "confirmation",
+        "idempotencyKey"
+      ],
+      "additionalProperties": false
+    },
+    "Report": {
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "nextSteps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "reportId",
+        "sceneRevision",
+        "evidence",
+        "nextSteps"
+      ],
+      "additionalProperties": false
+    },
+    "ReportPrepare": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "taskId",
+        "sceneRevision"
+      ],
+      "additionalProperties": false
+    },
+    "TaskLookup": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "additionalProperties": false
+    },
+    "Empty": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "AgentAnswer": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "model",
+            "rules"
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "evidenceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "evidenceId",
+              "description"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "possibleCauses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "nextSteps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "observations",
+        "possibleCauses",
+        "nextSteps"
+      ],
+      "additionalProperties": false
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "type": {
+              "const": "state"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "cancelling",
+                    "cancelled",
+                    "succeeded",
+                    "failed",
+                    "partial"
+                  ]
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "taskId",
+            "seq",
+            "sceneRevision",
+            "timestamp",
+            "type",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "type": {
+              "const": "evidence"
+            },
+            "payload": {
+              "$ref": "#/$defs/Evidence"
+            }
+          },
+          "required": [
+            "taskId",
+            "seq",
+            "sceneRevision",
+            "timestamp",
+            "type",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "StatusResponse": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "requestId",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilitiesResponse": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "$ref": "#/$defs/Capabilities"
+        }
+      },
+      "required": [
+        "requestId",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "TaskResponse": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "$ref": "#/$defs/Task"
+        }
+      },
+      "required": [
+        "requestId",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "PreviewResponse": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "$ref": "#/$defs/Preview"
+        }
+      },
+      "required": [
+        "requestId",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "ReportResponse": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "$ref": "#/$defs/Report"
+        }
+      },
+      "required": [
+        "requestId",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "AgentDiagnose": {
+      "type": "object",
+      "properties": {
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "symptom": {
+              "type": "string",
+              "enum": [
+                "no_internet"
+              ]
+            }
+          },
+          "required": [
+            "symptom"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "sceneRevision",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ChatRequest": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "diagnosisRequested": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "prompt",
+        "sceneRevision",
+        "diagnosisRequested"
+      ],
+      "additionalProperties": false
+    },
+    "ChatResponse": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "enum": [
+                "deepseek",
+                "local"
+              ]
+            },
+            "taskIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidenceIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "text",
+            "source",
+            "taskIds",
+            "evidenceIds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "requestId",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

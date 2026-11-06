@@ -106,10 +106,10 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
             "tar -tf /tmp/campusnet-private.tar | grep -Fxq",
             mobile_workflow,
         )
-        self.assertIn("sha256sum \"$release_apk\"", mobile_workflow)
+        self.assertIn('python scripts/make_checksum.py "$release_apk"', mobile_workflow)
         self.assertIn("api-level: 36", mobile_workflow)
         self.assertIn("CNM_NETWORK_STATUS_READY:", (root / "scripts" / "android_emulator_smoke.sh").read_text(encoding="utf-8"))
-        self.assertIn("softprops/action-gh-release@v2", mobile_workflow)
+        self.assertIn("release-android", mobile_workflow)
         self.assertIn("if: startsWith(github.ref, 'refs/tags/v')", mobile_workflow)
         for secret in (
             "ANDROID_KEYSTORE_BASE64",
@@ -124,7 +124,9 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
         self.assertIn("expected_fingerprint='a6a3451d09b6ec3b34f12ee07193233b812a04acd2ba711ab56dd466bb6aa613'", mobile_workflow)
         self.assertIn('if [[ "$cert_info" != *"$expected_fingerprint"* ]]; then', mobile_workflow)
         self.assertNotIn("Signer #1 certificate SHA-256 digest:", mobile_workflow)
-        self.assertIn("needs: [test, release]", release_workflow)
+        self.assertIn("needs: [desktop-build, android-build]", release_workflow)
+        self.assertIn("pattern: release-*", release_workflow)
+        self.assertIn('--verify-tag --draft --generate-notes', release_workflow)
         self.assertIn("uses: ./.github/workflows/mobile.yml", release_workflow)
         self.assertIn("secrets: inherit", release_workflow)
 

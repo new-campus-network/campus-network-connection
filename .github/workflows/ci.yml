@@ -13,6 +13,9 @@ on:
 env:
   PYTHONIOENCODING: utf-8
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: 测试与版本校验 (${{ matrix.os }})
@@ -50,17 +53,24 @@ jobs:
           ruff check --no-cache --select F,E9 --ignore F401,F403,F405 .
       - name: 版本号一致性校验
         run: python scripts/sync_version.py --check
+      - name: 校验发布标签
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(python -c 'from keepalive_core import APP_VERSION; print(APP_VERSION)')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Release tag must be v$version."
+            exit 1
+          fi
       - name: 路由器工作台页面检查（动作名与后端双向一致）
         run: python scripts/console_page_lint.py
       - name: 敏感值扫描（本仓库是 public，禁止明文口令入库）
         run: python scripts/secret_scan.py --strict
 
-  release:
-    name: 构建并发布 (${{ matrix.target }})
+  desktop-build:
+    name: 构建桌面安装包 (${{ matrix.target }})
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -112,33 +122,52 @@ jobs:
           python scripts/make_checksum.py \
             "dist/windows/CampusNetManager-${GITHUB_REF_NAME}-win64.exe"
 
-      - name: 上传 macOS 资产到 Release
-        if: matrix.target == 'macos'
-        uses: softprops/action-gh-release@v2
+      - name: 保存桌面产物
+        uses: actions/upload-artifact@v7
         with:
-          files: |
-            dist/macos/CampusNetManager-macOS-arm64-${{ github.ref_name }}.zip
-            dist/macos/CampusNetManager-macOS-arm64-${{ github.ref_name }}.zip.sha256
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: release-${{ matrix.target }}
+          path: dist/${{ matrix.target }}/CampusNetManager-*
+          if-no-files-found: error
 
-      - name: 上传 Windows 资产到 Release
-        if: matrix.target == 'windows'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/windows/CampusNetManager-${{ github.ref_name }}-win64.exe
-            dist/windows/CampusNetManager-${{ github.ref_name }}-win64.exe.sha256
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  android-release:
+  android-build:
     name: 构建并验证 Android 直接下载 APK
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, release]
-    permissions:
-      contents: write
+    needs: test
     uses: ./.github/workflows/mobile.yml
     with:
       sign_for_direct_download: true
     secrets: inherit
+
+  release:
+    name: 汇总产物并创建 Release 草稿
+    needs: [desktop-build, android-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - name: 核验并创建草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release
+          version="${GITHUB_REF_NAME#v}"
+          packages=(
+            "CampusNetManager-macOS-arm64-${GITHUB_REF_NAME}.zip"
+            "CampusNetManager-${GITHUB_REF_NAME}-win64.exe"
+            "CampusNetManager-Android-${version}.apk"
+          )
+          assets=()
+          for package in "${packages[@]}"; do
+            test -s "$package"
+            expected=$(sha256sum "$package")
+            test "$(cat "$package.sha256")" = "$expected"
+            assets+=("$package" "$package.sha256")
+          done
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --verify-tag --draft --generate-notes
