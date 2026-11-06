@@ -21,7 +21,7 @@ def main(archive):
         env["CNM_BUNDLE_SMOKE"] = "1"
         result = subprocess.run(
             [app / "Contents/MacOS/network-desk"], cwd=folder, env=env,
-            stdout=subprocess.PIPE, text=True, timeout=45, check=True,
+            stdout=subprocess.PIPE, text=True, timeout=90, check=True,
         )
         match = re.search(r"^BUNDLE_SMOKE passed=true port=(\d+)$", result.stdout, re.M)
         if not match:

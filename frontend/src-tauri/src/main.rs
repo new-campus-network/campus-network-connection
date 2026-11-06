@@ -63,25 +63,28 @@ impl Sidecar {
             let result = BufReader::new(stdout).read_line(&mut line).map(|_| line);
             let _ = send.send(result);
         });
-        let port = receive
-            .recv_timeout(Duration::from_secs(10))
-            .ok()
-            .and_then(Result::ok)
-            .and_then(|line| serde_json::from_str::<Value>(&line).ok())
-            .and_then(|ready| ready["port"].as_u64())
-            .and_then(|port| u16::try_from(port).ok())
-            .filter(|port| *port != 0);
+        let port = match receive.recv_timeout(Duration::from_secs(45)) {
+            Ok(Ok(line)) if line.is_empty() => Err("本机服务在就绪前关闭了输出"),
+            Ok(Ok(line)) => serde_json::from_str::<Value>(&line)
+                .ok()
+                .and_then(|ready| ready["port"].as_u64())
+                .and_then(|port| u16::try_from(port).ok())
+                .filter(|port| *port != 0)
+                .ok_or("本机服务返回了无效的就绪消息"),
+            Ok(Err(_)) => Err("无法读取本机服务的就绪消息"),
+            Err(_) => Err("等待本机服务就绪超时"),
+        };
         match port {
-            Some(port) => Ok(Self {
+            Ok(port) => Ok(Self {
                 child: Mutex::new(child),
                 client,
                 port,
                 bearer,
                 confirmation,
             }),
-            None => {
+            Err(error) => {
                 stop_child(&mut child);
-                Err("本机服务未就绪".into())
+                Err(error.into())
             }
         }
     }

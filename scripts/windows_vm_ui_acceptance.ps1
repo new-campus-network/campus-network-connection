@@ -18,6 +18,14 @@ using System.Runtime.InteropServices;
 public static class CampusNetUiWindow {
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect { public int Left; public int Top; public int Right; public int Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Point { public int X; public int Y; }
+    [DllImport("user32.dll")]
+    public static extern IntPtr ChildWindowFromPointEx(IntPtr parent, Point point, uint flags);
+    [DllImport("user32.dll")]
+    public static extern bool ScreenToClient(IntPtr handle, ref Point point);
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr handle, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")]
     public static extern bool ShowWindow(IntPtr handle, int command);
     [DllImport("user32.dll")]
@@ -230,6 +238,32 @@ function Click-WizardPlanA($Window) {
     $afterPath = "${ScreenshotPrefix}-after.png"
     Add-Report "wizard_screenshot_after=$(Capture-WindowScreenshot -Handle $handle -Path $afterPath)"
     $changeRatio = Get-ScreenshotChangeRatio -BeforePath $beforePath -AfterPath $afterPath
+    if ($changeRatio -lt 0.05) {
+        # Hosted desktops can drop global pointer events. Send the same click
+        # to the visible child control at that point in the wizard.
+        $target = $handle
+        $point = [CampusNetUiWindow+Point]::new()
+        do {
+            $point.X = $x
+            $point.Y = $y
+            if (-not [CampusNetUiWindow]::ScreenToClient($target, [ref]$point)) {
+                throw "Could not map the wizard choice to control coordinates."
+            }
+            $child = [CampusNetUiWindow]::ChildWindowFromPointEx($target, $point, 7)
+            if ($child -eq [IntPtr]::Zero -or $child -eq $target) { break }
+            $target = $child
+        } while ($true)
+        if ($target -eq $handle) { throw "No child control found for the wizard choice." }
+        $coords = [IntPtr](($point.Y -shl 16) -bor ($point.X -band 0xFFFF))
+        if (-not [CampusNetUiWindow]::PostMessage($target, 0x0201, [IntPtr]1, $coords) -or
+            -not [CampusNetUiWindow]::PostMessage($target, 0x0202, [IntPtr]::Zero, $coords)) {
+            throw "Could not send the click to the wizard choice control."
+        }
+        Add-Report "plan_a_button_click_fallback=window message at the same point"
+        Start-Sleep -Milliseconds 1500
+        Add-Report "wizard_screenshot_after=$(Capture-WindowScreenshot -Handle $handle -Path $afterPath)"
+        $changeRatio = Get-ScreenshotChangeRatio -BeforePath $beforePath -AfterPath $afterPath
+    }
     $ratioText = $changeRatio.ToString("0.000", [Globalization.CultureInfo]::InvariantCulture)
     Add-Report "plan_a_screenshot_change_ratio=$ratioText"
     if ($changeRatio -lt 0.05) {
