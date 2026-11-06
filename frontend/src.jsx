@@ -3,15 +3,21 @@ import { createRoot } from 'react-dom/client';
 import {
   Activity, ArrowRight, Check, ChevronRight, CircleHelp, Clock3, Globe2, GraduationCap,
   House, LayoutDashboard, LockKeyhole, Radio, RotateCcw, ScanLine, ShieldCheck, Wifi,
+  Gauge, MessageCircle, Settings, Share2,
 } from 'lucide-react';
 import './style.css';
+import { AgentChat, FeatureSections } from './workspace.jsx';
 
 const terminal = new Set(['issue', 'clear', 'cancelled']);
 const stages = ['设备连接', '本地网关', 'DNS 解析', '互联网访问'];
 const navigation = [
   ['overview', '网络概览', LayoutDashboard],
   ['diagnosis', '检查与修复', ScanLine],
-  ['history', '检查记录', Clock3],
+  ['speed', '测速与质量', Gauge],
+  ['proxy', '代理与共享', Share2],
+  ['history', '历史与报告', Clock3],
+  ['agent', '网络助手', MessageCircle],
+  ['settings', '设置', Settings],
 ];
 
 function SignalArt() {
@@ -40,6 +46,7 @@ function App() {
     return saved === 'home' || saved === 'campus' ? saved : null;
   });
   const [page, setPage] = useState('overview');
+  const [agentSource, setAgentSource] = useState(null);
   const [task, setTask] = useState(null);
   const [history, setHistory] = useState([]);
   const campus = scene === 'campus';
@@ -67,6 +74,7 @@ function App() {
     setScene(value);
     localStorage.setItem('network-preview-scene', value);
     setTask(null);
+    setAgentSource(null);
     setPage('overview');
   }
 
@@ -81,7 +89,9 @@ function App() {
     setHistory(records => [record, ...records]);
   }
 
-  const pages = campus ? [...navigation, ['campus', '校园连接', GraduationCap]] : navigation;
+  const pages = campus
+    ? [...navigation.slice(0, 2), ['campus', '校园连接', GraduationCap], ...navigation.slice(2)]
+    : navigation;
   const title = scene ? pages.find(([id]) => id === page)?.[1] : '选择网络场景';
   return <div className="shell">
     <aside className="sidebar">
@@ -89,7 +99,10 @@ function App() {
       {scene && <>
       <div className="nav-caption">工作区</div>
       <nav aria-label="工作区">
-        {pages.map(([id, label, Icon]) => <button key={id} className={page === id ? 'nav active' : 'nav'} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}><Icon size={18}/>{label}{page === id && <span className="nav-dot"/>}</button>)}
+        {pages.map(([id, label, Icon]) => <button key={id} className={page === id ? 'nav active' : 'nav'} aria-current={page === id ? 'page' : undefined} onClick={() => {
+          if (id === 'agent') setAgentSource(null);
+          setPage(id);
+        }}><Icon size={18}/>{label}{page === id && <span className="nav-dot"/>}</button>)}
       </nav>
       </>}
       <div className="sidebar-bottom">
@@ -115,7 +128,17 @@ function App() {
         <div className="page-head">
           <div><div className="eyebrow"><span/> {campus ? 'CAMPUS NETWORK' : 'HOME NETWORK'}</div>
           <h1>{title}</h1>
-          <p>{page === 'overview' ? (campus ? '查看校园网状态，确认认证与守护是否就绪。' : '看清网络状态，遇到断网时知道下一步。') : page === 'diagnosis' ? '从设备连接到互联网，逐层定位问题。' : page === 'history' ? '回看本次预览中的检查与复测。' : '集中查看校园网档案、认证与守护。'}</p></div>
+          <p>{page === 'overview' ? (campus ? '查看校园网状态，确认认证与守护是否就绪。' : '看清网络状态，遇到断网时知道下一步。') : page === 'diagnosis' ? '从设备连接到互联网，逐层定位问题。' : page === 'history' ? '回看检查、复测与网络事件。' : {
+            campus: '集中查看校园网档案、认证与守护。',
+            speed: '检查网络质量，比较不同节点与路径。',
+            proxy: '管理本机代理、节点和共享设备。',
+            agent: '结合当前场景与检查结果，讨论下一步。',
+            settings: '管理应用偏好、档案和数据。',
+          }[page]}</p></div>
+          {page !== 'agent' && <button className="secondary" onClick={() => {
+            setAgentSource(title);
+            setPage('agent');
+          }}><MessageCircle size={16}/> 问网络助手</button>}
         </div>
 
         {page === 'overview' && <>
@@ -134,6 +157,7 @@ function App() {
             <Status icon={Globe2} title="互联网访问" value={internetStatus} detail="DNS 与外网连通性"/>
             {campus ? <Status icon={ShieldCheck} title="校园守护" value="未启用" detail="认证后按需开启"/> : <Status icon={Activity} title="最近检查" value={sceneHistory.length ? resultLabel(sceneHistory[0]) : '暂无记录'} detail="当前家庭场景"/>}
           </div>
+          <div className="callout"><Share2 size={20}/><div><strong>代理状态</strong><p>等待接入本机代理状态。</p></div><button onClick={() => setPage('proxy')}>查看代理与共享 <ChevronRight size={16}/></button></div>
           <div className="callout"><CircleHelp size={20}/><div><strong>{campus ? '需要查看校园网认证？' : '第一次排查网络问题？'}</strong><p>{campus ? '校园连接集中展示档案、门户认证和守护状态。' : '从快速检查开始，结果会告诉你可以先尝试哪一步。'}</p></div><button onClick={() => setPage(campus ? 'campus' : 'diagnosis')}>{campus ? '校园连接' : '检查与修复'} <ChevronRight size={16}/></button></div>
         </>}
 
@@ -169,6 +193,13 @@ function App() {
           <Status icon={ShieldCheck} title="校园守护" value="未启用" detail="等待认证与网络匹配"/>
         </div>}
 
+        <div hidden={page !== 'agent'}><AgentChat
+          key={scene}
+          context={[campus ? '校园网络' : '家庭网络', agentSource].filter(Boolean).join(' · ')}
+          latestResult={latestCheck && resultLabel(latestCheck)}
+          onCheck={() => running ? setPage('diagnosis') : start()}
+        /></div>
+        <FeatureSections page={page} campus={campus}/>
         </>}
         <footer><span><ShieldCheck size={15}/> 演示模式 · 使用模拟数据</span><span>桌面界面 · 评审版</span></footer>
       </div>

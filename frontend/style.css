@@ -144,3 +144,24 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
   .signal { opacity: .28; }
   .callout { flex-wrap: wrap; }
 }
+
+.feature-grid:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.feature-section p, .agent-chat > p { margin-top: 8px; }
+.agent-chat { display: grid; gap: 10px; justify-items: start; }
+.agent-chat > * { max-width: 100%; }
+.agent-chat .panel-head, .chat-log, .chat-form { width: 100%; }
+.chat-log { display: grid; gap: 8px; }
+.chat-log p { padding: 10px 12px; background: #f3f6f7; border-radius: 8px; overflow-wrap: anywhere; }
+.chat-log .chat-user { justify-self: end; background: #e3f3ee; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.chat-form button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 650px) {
+  .sidebar nav { overflow-x: auto; }
+  .sidebar .nav { min-width: 78px; white-space: nowrap; }
+}
