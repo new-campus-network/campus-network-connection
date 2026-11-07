@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "个人网络助手本地管理契约",
-    "version": "0.1.0-g0"
+    "version": "0.2.0"
   },
   "paths": {
     "/v1/status": {
@@ -480,6 +480,16 @@
                 }
               }
             }
+          },
+          "200": {
+            "description": "Confirmed asynchronous operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -599,6 +609,286 @@
             "application/json": {
               "schema": {
                 "$ref": "schema.json#/$defs/ChatRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SettingsWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/ProfileWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/select": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/ProfileId"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/delete": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/ProfileId"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/export": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/history": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/history/clear": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/proxy": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/campus/sessions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/portal/candidates": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/import": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/ProfileImport"
               }
             }
           }

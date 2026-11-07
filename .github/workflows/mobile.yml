@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [codex/full-project-closure]
+    branches: [codex/full-project-closure, codex/full-functional-delivery]
     paths:
       - .github/workflows/mobile.yml
       - mobile/**
@@ -67,7 +67,8 @@ jobs:
         run: |
           mkdir -p build_mobile
           cp mobile/main.py mobile/buildozer.spec build_mobile/
-          cp mobile/startup_status.py build_mobile/
+          cp mobile/startup_status.py mobile/scene_ui.py mobile/network_tasks.py mobile/network_identity.py build_mobile/
+          cp backend/privacy.py build_mobile/
           cp mobile/guard_service.py build_mobile/
           cp -r mobile/services build_mobile/
           cp -r mobile/assets build_mobile/
@@ -178,7 +179,8 @@ jobs:
           fi
 
       - name: 使用项目自有免费密钥签 APK 并校验直下载证书
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.sign_for_direct_download || github.event_name == 'push'
+        id: android_signing
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.sign_for_direct_download || (github.event_name == 'push' && github.ref_name == 'codex/full-project-closure')
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -213,6 +215,8 @@ jobs:
           rm -f "$key_store"
 
       - name: 准备可下载 APK 与 SHA-256
+        env:
+          SIGNED_BUILD: ${{ steps.android_signing.outcome == 'success' }}
         run: |
           set -euo pipefail
           app_version=$(python -c 'from keepalive_core import APP_VERSION; print(APP_VERSION)')
@@ -222,7 +226,9 @@ jobs:
           fi
           apk=$(find build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$apk"
-          release_apk="$RUNNER_TEMP/CampusNetManager-Android-${app_version}.apk"
+          suffix="-debug"
+          if [[ "$SIGNED_BUILD" == "true" ]]; then suffix=""; fi
+          release_apk="$RUNNER_TEMP/CampusNetManager-Android-${app_version}${suffix}.apk"
           cp "$apk" "$release_apk"
           python scripts/make_checksum.py "$release_apk"
 

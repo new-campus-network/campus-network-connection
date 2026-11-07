@@ -62,11 +62,11 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("branches: [codex/full-project-closure]", workflow)
+        self.assertIn("branches: [codex/full-project-closure, codex/full-functional-delivery]", workflow)
         self.assertIn("- mobile/**", workflow)
         self.assertIn("- scripts/android_emulator_smoke.sh", workflow)
         self.assertIn("cp -r mobile/assets build_mobile/", workflow)
-        self.assertIn("cp mobile/startup_status.py build_mobile/", workflow)
+        self.assertIn("cp mobile/startup_status.py mobile/scene_ui.py mobile/network_tasks.py mobile/network_identity.py build_mobile/", workflow)
         self.assertIn("assets/NotoSansSC.ttf", workflow)
         self.assertIn("assets/private.tar", workflow)
         kvm_step = workflow.index("启用 GitHub runner 的 KVM 权限")
@@ -90,9 +90,9 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
         self.assertIn("workflow_call:", mobile_workflow)
         self.assertIn("sign_for_direct_download:", mobile_workflow)
         self.assertIn("|| inputs.sign_for_direct_download", mobile_workflow)
-        self.assertIn("|| github.event_name == 'push'", mobile_workflow)
+        self.assertIn("|| (github.event_name == 'push' && github.ref_name == 'codex/full-project-closure')", mobile_workflow)
         self.assertIn("aapt\" dump badging \"$apk\" | grep -F \"versionName='$app_version'\"", mobile_workflow)
-        self.assertIn("CampusNetManager-Android-${app_version}.apk", mobile_workflow)
+        self.assertIn("CampusNetManager-Android-${app_version}${suffix}.apk", mobile_workflow)
         self.assertIn('"$GITHUB_REF_NAME" != "v$app_version"', mobile_workflow)
         self.assertIn(
             "tar -tf /tmp/campusnet-private.tar > /tmp/campusnet-private-members.txt",

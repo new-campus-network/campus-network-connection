@@ -9,6 +9,9 @@ import {
 } from 'lucide-react';
 import './style.css';
 import { AgentChat, FeatureSections, TaskEvidence } from './workspace.jsx';
+import { SettingsPanel, ProfilesPanel, HistoryPanel, CampusSessions } from './settings.jsx';
+import { ProxyPanel } from './proxy.jsx';
+import { DiagnosisOptions, SpeedOptions, RepairPanel } from './diagnosis.jsx';
 
 const terminal = new Set(['issue', 'clear', 'cancelled']);
 const stages = ['设备连接', '本地网关', 'DNS 解析', '互联网访问'];
@@ -52,7 +55,8 @@ function App({ desktop }) {
   const [agentSource, setAgentSource] = useState(null);
   const [task, setTask] = useState(null);
   const [history, setHistory] = useState([]);
-  const scene = desktop ? live.status?.scene : previewScene;
+  const rawScene = desktop ? live.status?.scene : previewScene;
+  const scene = rawScene === 'unselected' ? null : rawScene;
   const campus = scene === 'campus';
   const running = task?.status === 'running';
   const sceneHistory = history.filter(record => record.scene === scene);
@@ -240,6 +244,7 @@ function App({ desktop }) {
         </section>}
 
         {desktop && page === 'campus' && <>
+          <ProfilesPanel onChange={live.retry} onTask={live.start}/>
           <div className="cards">
             <Status icon={GraduationCap} title="校园档案" value={live.available('campus_auth') ? '可用' : '不可用'} detail="使用本机绑定的活动档案"/>
             <Status icon={LockKeyhole} title="最近校园复测" value={observations[campusRetest?.result] ?? "待检测"} detail="认证后外网连通性"/>
@@ -278,7 +283,14 @@ function App({ desktop }) {
           onCancel={cancel}
           onSettings={() => setPage('settings')}
         /></div>
-        <FeatureSections page={page} campus={campus} desktop={desktop}/>
+        {desktop && page === 'settings' && <SettingsPanel/>}
+        {desktop && page === 'diagnosis' && <DiagnosisOptions key={scene} campus={campus} live={live}/>}
+        {desktop && page === 'speed' && <SpeedOptions live={live}/>}
+        {desktop && page === 'history' && <HistoryPanel scene={scene}/>}
+        {desktop && page === 'campus' && <CampusSessions sceneRevision={live.status?.sceneRevision}/> }
+        {desktop && page === 'diagnosis' && <RepairPanel sceneRevision={live.status?.sceneRevision} retest={() => live.start('diagnose')}/> }
+        {desktop && page === 'proxy' && <ProxyPanel sceneRevision={live.status?.sceneRevision}/> }
+        {(!desktop || !['proxy', 'settings', 'history', 'campus', 'diagnosis', 'speed'].includes(page)) && <FeatureSections page={page} campus={campus} desktop={desktop}/>}
         </>}
         <footer><span><ShieldCheck size={15}/> {desktop ? '本机服务 · 实时检测' : '演示模式 · 使用模拟数据'}</span><span>{desktop ? '桌面联调' : '桌面界面 · 评审版'}</span></footer>
       </div>

@@ -1,7 +1,7 @@
 [app]
 
 # (str) Title of your application
-title = 校园网连接管家
+title = 个人网络助手
 
 # (str) Package name
 package.name = campusnetmanager
@@ -16,11 +16,11 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,ttf,txt
 
 # (str) Application versioning (method 1)
-version = 5.6.0
+version = 5.7.0
 
 # (list) Application requirements
 # 纯 python 依赖; 显式 pin Python/Kivy 以固定 Android 可复现构建输入
-requirements = python3==3.11.8,hostpython3==3.11.8,kivy==2.3.1
+requirements = python3==3.11.8,hostpython3==3.11.8,kivy==2.3.1,certifi
 # API 36 与 Android 14+ 前台服务类型支持
 p4a.branch = v2026.05.09
 

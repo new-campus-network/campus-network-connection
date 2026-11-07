@@ -6,7 +6,8 @@ python -m PyInstaller --noconfirm --clean --onefile --name network-sidecar `
     --distpath build/network-desk-windows --workpath build/network-sidecar `
     --specpath build/network-sidecar --paths . `
     --add-data "$(Resolve-Path contract/schema.json):contract" `
-    --add-data "$(Resolve-Path contract/fixtures.json):contract" backend/sidecar.py
+    --add-data "$(Resolve-Path contract/fixtures.json):contract" `
+    --add-data "$(Resolve-Path contract/agent-tools.json):contract" backend/sidecar.py
 
 npm --prefix frontend run tauri -- build --no-bundle -- --locked
 

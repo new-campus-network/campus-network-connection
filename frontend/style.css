@@ -188,3 +188,19 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .desktop-workspace { max-width: 960px; margin: 32px auto; padding: 0 24px; }
 
 .campus-actions { margin-top: 16px; }
+
+.panel form { display: grid; gap: 12px; }
+.panel label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; line-height: 1.7; }
+.panel input:not([type=checkbox]):not([type=file]), .panel textarea, .panel select {
+  max-width: 100%; min-width: 160px; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: 8px; color: var(--ink); background: #fff; font: inherit;
+}
+.panel textarea { width: 100%; min-height: 100px; }
+.panel input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+.panel button { margin: 4px 6px 4px 0; }
+.panel button:focus-visible, .panel input:focus-visible, .panel select:focus-visible, .panel textarea:focus-visible {
+  outline: 3px solid #178578; outline-offset: 3px;
+}
+.panel pre { overflow: auto; max-height: 400px; white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f7f6; padding: 12px; border-radius: 8px; }
+.panel table { width: 100%; border-collapse: collapse; }
+.panel td, .panel th { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }

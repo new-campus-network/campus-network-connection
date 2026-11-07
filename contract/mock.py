@@ -233,6 +233,9 @@ class MockService:
 
 
 class Handler(BaseHTTPRequestHandler):
+    def request_schema(self, method, path):
+        return None
+
     def headers_for(self, status, content_type):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -304,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
                 ("POST", "/v1/chat"): "ChatRequest",
                 ("POST", "/v1/actions/preview"): "PreviewRequest",
                 ("POST", "/v1/actions/execute"): "Execute",
-            }.get((self.command, self.path))
+            }.get((self.command, self.path)) or self.request_schema(self.command, self.path)
             body = self.parse_body(schema) if schema else None
             status, result, data = self.dispatch(body)
             self.json_response(status, result, {"requestId": self.request_id, "data": data})

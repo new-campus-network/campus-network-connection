@@ -137,6 +137,20 @@ def check_once(profile_path, state_path=None, auth_client=None, now=None):
     try:
         profile = read_profile(profile_path)
         auth_url = profile["auth_url"]
+        workspace = os.path.join(os.path.dirname(profile_path), 'workspace.json')
+        try:
+            with open(workspace, encoding='utf-8') as stream:
+                scene = json.load(stream).get('scene')
+        except FileNotFoundError:
+            scene = 'campus'  # legacy application has no scene file
+        if scene != 'campus':
+            return write_state(state_file, {'enabled': False, 'status':'stopped', 'message':'家庭场景已停止校园守护。'})
+        if os.environ.get('ANDROID_ARGUMENT'):
+            from network_identity import current
+            data = load_profile_data(profile_path)
+            binding = data.get('network_binding')
+            if not binding or current() != binding:
+                return write_state(state_file, {'enabled':True,'status':'outside-campus', 'message':'当前 Wi-Fi 与授权网络不匹配，未发送凭据。'})
         if not client.auth_reachable(auth_url):
             state = {"enabled": True, "status": "outside-campus",
                      "message": "认证服务器不可达，保活暂时休眠。",

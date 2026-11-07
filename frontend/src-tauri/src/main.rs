@@ -7,11 +7,15 @@ use sha2::Sha256;
 use std::{
     io::{BufRead, BufReader},
     process::{Child, Command, Stdio},
-    sync::Mutex,
+    sync::{Mutex, atomic::{AtomicBool, Ordering}},
     time::{Duration, Instant},
 };
 use tauri::{Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+
+struct DesktopPreferences {
+    close_to_tray: AtomicBool,
+}
 
 fn token() -> String {
     let mut bytes = [0; 32];
@@ -60,6 +64,7 @@ impl Sidecar {
             .timeout(Duration::from_secs(115))
             .build()?;
         let mut child = command
+            .env("CNM_DESKTOP_EXE", std::env::current_exe()?)
             .env("CNM_SESSION_TOKEN", &bearer)
             .env("CNM_CONFIRMATION_KEY", &confirmation)
             .stdout(Stdio::piped())
@@ -175,10 +180,59 @@ async fn network(
         use reqwest::Method;
         let service: State<Sidecar> = app.state();
         match operation.as_str() {
+            "open_release" => {
+                use tauri_plugin_opener::OpenerExt;
+                app.opener().open_url("https://github.com/new-campus-network/campus-network-connection/releases", None::<&str>)
+                    .map_err(|_| "无法打开系统浏览器")?;
+                Ok(json!({"opened": true}))
+            }
+            "open_profile_url" => {
+                use tauri_plugin_opener::OpenerExt;
+                let profiles = service.request(Method::GET, "/v1/profiles", None)?;
+                let id = payload["id"].as_str().ok_or("INVALID_INPUT")?;
+                let field = payload["field"].as_str().filter(|value| matches!(*value, "official_url" | "selfservice_url")).ok_or("INVALID_INPUT")?;
+                let profile = profiles["profiles"].as_array().ok_or("INVALID_INPUT")?.iter()
+                    .find(|value| value["id"].as_str() == Some(id)).ok_or("NOT_FOUND")?;
+                let url = profile[field].as_str().filter(|value| value.starts_with("https://") || value.starts_with("http://")).ok_or("INVALID_INPUT")?;
+                app.opener().open_url(url, None::<&str>).map_err(|_| "无法打开系统浏览器")?;
+                Ok(json!({"opened": true}))
+            }
+            "sharing_guides" => service.request(Method::GET, "/v1/sharing/guides", None),
+            "campus_sessions" => service.request(Method::GET, "/v1/campus/sessions", None),
+            "proxy" => service.request(Method::GET, "/v1/proxy", None),
             "status" => service.request(Method::GET, "/v1/status", None),
             "capabilities" => service.request(Method::GET, "/v1/capabilities", None),
+            "settings" => service.request(Method::GET, "/v1/settings", None),
+            "save_settings" => {
+                let result = service.request(Method::PUT, "/v1/settings", Some(payload))?;
+                if let Some(value) = result["close_to_tray"].as_bool() {
+                    app.state::<DesktopPreferences>().close_to_tray.store(value, Ordering::Relaxed);
+                }
+                Ok(result)
+            }
+            "profiles" => service.request(Method::GET, "/v1/profiles", None),
+            "save_profile" => service.request(Method::POST, "/v1/profiles", Some(payload)),
+            "select_profile" => service.request(Method::POST, "/v1/profiles/select", Some(payload)),
+            "delete_profile" => service.request(Method::POST, "/v1/profiles/delete", Some(payload)),
+            "export_profiles" => service.request(Method::GET, "/v1/profiles/export", None),
+            "export_profiles_file" | "export_report_file" => {
+                let (path, filename) = if operation == "export_profiles_file" {
+                    ("/v1/profiles/export", "network-profiles.json")
+                } else { ("/v1/history", "network-report.json") };
+                let data = service.request(Method::GET, path, None)?;
+                if let Some(file) = app.dialog().file().set_file_name(filename).blocking_save_file() {
+                    let path = file.into_path().map_err(|_| "无法保存到所选位置")?;
+                    let content = serde_json::to_vec_pretty(&data).map_err(|_| "无法生成导出文件")?;
+                    std::fs::write(path, content).map_err(|_| "文件保存失败")?;
+                    Ok(json!({"saved": true}))
+                } else { Ok(json!({"saved": false})) }
+            }
+            "import_profiles" => service.request(Method::POST, "/v1/profiles/import", Some(payload)),
+            "portal_candidates" => service.request(Method::GET, "/v1/portal/candidates", None),
+            "history" => service.request(Method::GET, "/v1/history", None),
+            "clear_history" => service.request(Method::POST, "/v1/history/clear", Some(json!({}))),
             "scene" => service.request(Method::PUT, "/v1/scene", Some(payload)),
-            "task" if matches!(payload["kind"].as_str(), Some("diagnose" | "speed")) => {
+            "task" if matches!(payload["kind"].as_str(), Some("diagnose" | "speed" | "portal_discovery" | "profile_validation")) => {
                 service.request(Method::POST, "/v1/tasks", Some(payload))
             }
             "chat" => service.request(Method::POST, "/v1/chat", Some(payload)),
@@ -237,13 +291,26 @@ fn main() {
     let report = std::env::var_os("CNM_BUNDLE_SMOKE").map(std::path::PathBuf::from);
     let smoke = report.is_some();
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .manage(BundleSmoke(report))
         .on_page_load(move |webview, payload| {
             if smoke && payload.event() == tauri::webview::PageLoadEvent::Finished {
                 webview
                     .eval(
                         r#"window.__TAURI_INTERNALS__.invoke('network', {operation: 'status', payload: {}})
-                        .then(status => status.scene === 'home' && Number.isInteger(status.sceneRevision))
+                        .then(async status => {
+                          if (!Number.isInteger(status.sceneRevision)) return false;
+                          const chat = await window.__TAURI_INTERNALS__.invoke('network', {
+                            operation: 'chat', payload: {prompt: '当前网络状态',
+                              sceneRevision: status.sceneRevision, diagnosisRequested: false}
+                          });
+                          return chat.source === 'local' && typeof chat.text === 'string';
+                        })
                         .catch(() => false)
                         .then(passed => window.__TAURI_INTERNALS__.invoke('bundle_smoke_result', {passed}));"#,
                     )
@@ -251,9 +318,57 @@ fn main() {
             }
         })
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            app.manage(Sidecar::start()?);
+            let sidecar = Sidecar::start()?;
+            let settings = sidecar.request(reqwest::Method::GET, "/v1/settings", None)?;
+            app.manage(DesktopPreferences { close_to_tray: AtomicBool::new(
+                settings["close_to_tray"].as_bool().unwrap_or(true)) });
+            app.manage(sidecar);
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(10));
+                let Some(service) = handle.try_state::<Sidecar>() else { break; };
+                if let Ok(value) = service.request(reqwest::Method::GET, "/v1/notifications", None) {
+                    use tauri_plugin_notification::NotificationExt;
+                    if let Some(items) = value["notifications"].as_array() {
+                        for item in items {
+                            let _ = handle.notification().builder()
+                                .title(item["title"].as_str().unwrap_or("个人网络助手"))
+                                .body(item["body"].as_str().unwrap_or("网络状态变化"))
+                                .show();
+                        }
+                    }
+                }
+            });
+            use tauri::menu::{Menu, MenuItem};
+            let show = MenuItem::with_id(app, "show", "打开个人网络助手", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "退出并停止后台服务", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let mut tray = tauri::tray::TrayIconBuilder::with_id("networkdesk")
+                .tooltip("个人网络助手").menu(&menu)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => (),
+                });
+            if let Some(icon) = app.default_window_icon() { tray = tray.icon(icon.clone()); }
+            tray.build(app)?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.state::<DesktopPreferences>().close_to_tray.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![network, bundle_smoke_result])
         .build(tauri::generate_context!())

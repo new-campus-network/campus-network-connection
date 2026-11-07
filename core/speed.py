@@ -7,12 +7,16 @@ from core import netinfo  # noqa: F401
 __all__ = ['_curl_speed_request', '_latency_from_timing', 'score_speed_quality', 'run_speed_test']
 
 def _curl_speed_request(url, method="GET", upload_bytes=0, physical=False, timeout=20,
-                        allow_timed_sample=False):
+                        allow_timed_sample=False, follow_redirects=True, max_download=None):
     """执行一次有限流量的 curl 测量，返回 curl 的结构化计时字段。"""
     curl = "/usr/bin/curl" if common.IS_MACOS else "curl.exe"
-    command = [curl, "--silent", "--show-error", "--location", "--max-time", str(timeout),
+    command = [curl, "--silent", "--show-error", "--max-time", str(timeout),
                "--output", os.devnull,
                "--write-out", "%{http_code}\t%{time_namelookup}\t%{time_connect}\t%{time_appconnect}\t%{time_pretransfer}\t%{time_starttransfer}\t%{time_total}\t%{size_download}\t%{size_upload}\t%{remote_ip}"]
+    if max_download is not None:
+        command.extend(['--max-filesize', str(max_download)])
+    if follow_redirects:
+        command.append("--location")
     if physical and common.IS_MACOS:
         interface = netinfo.get_physical_interface()
         if not interface:
@@ -85,7 +89,8 @@ def score_speed_quality(latency_ms, jitter_ms, download_mbps, upload_mbps, succe
     return score, grade
 
 
-def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000, progress=None):
+def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000, progress=None,
+                   server="https://speed.cloudflare.com", follow_redirects=True):
     """限流量测速。path=current 测当前/VPN路径，physical 在 macOS 上绑定物理网卡绕过 VPN。"""
     if path not in ("current", "physical"):
         raise ValueError("未知测速路径")
@@ -93,7 +98,7 @@ def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000
     if physical and not common.IS_MACOS:
         raise RuntimeError("绕过 VPN 的物理路径测速当前仅支持 macOS")
     notify = progress or (lambda _text: None)
-    base = "https://speed.cloudflare.com"
+    base = server.rstrip("/")
     latency = []
     remote_ip = ""
     sample_count = 6
@@ -101,7 +106,7 @@ def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000
     def latency_probe(index):
         try:
             return _curl_speed_request("%s/__down?bytes=0&r=%d" % (base, index),
-                                       physical=physical, timeout=8)
+                                       physical=physical, timeout=8, follow_redirects=follow_redirects, max_download=1024)
         except Exception:
             return None
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
@@ -114,10 +119,10 @@ def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000
         raise RuntimeError("延迟探测成功次数不足")
     notify("正在测量下载速度（约 %.0f MB）…" % (download_bytes / 1000000.0))
     down = _curl_speed_request("%s/__down?bytes=%d" % (base, download_bytes),
-                               physical=physical, timeout=25, allow_timed_sample=True)
+                               physical=physical, timeout=25, allow_timed_sample=True, follow_redirects=follow_redirects, max_download=download_bytes)
     notify("正在测量上传速度（约 %.0f MB）…" % (upload_bytes / 1000000.0))
     up = _curl_speed_request("%s/__up" % base, method="POST", upload_bytes=upload_bytes,
-                             physical=physical, timeout=25, allow_timed_sample=True)
+                             physical=physical, timeout=25, allow_timed_sample=True, follow_redirects=follow_redirects, max_download=4096)
     down_mbps = (down["downloaded"] * 8.0 / 1000000.0) / max(down["total"], 0.001)
     up_mbps = (up["uploaded"] * 8.0 / 1000000.0) / max(up["total"], 0.001)
     latency_median = sorted(latency)[len(latency) // 2]
@@ -138,6 +143,7 @@ def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000
         "quality_grade": grade,
         "remote_ip": down["remote_ip"] or remote_ip,
         "traffic_mb": (down["downloaded"] + up["uploaded"]) / 1000000.0,
+        "payload_bytes": int(down["downloaded"] + up["uploaded"] + up["downloaded"] + sum(s["downloaded"] for s in samples if s)),
     }
 
 

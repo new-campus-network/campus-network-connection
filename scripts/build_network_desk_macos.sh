@@ -13,7 +13,8 @@ python_bin="${PYTHON_BIN:-python3.12}"
   --distpath frontend/src-tauri/binaries --workpath build/network-sidecar \
   --specpath build/network-sidecar \
   --paths "$PWD" --add-data "$PWD/contract/schema.json:contract" \
-  --add-data "$PWD/contract/fixtures.json:contract" backend/sidecar.py
+  --add-data "$PWD/contract/fixtures.json:contract" \
+  --add-data "$PWD/contract/agent-tools.json:contract" backend/sidecar.py
 (
   cd frontend
   npm run tauri -- build --config src-tauri/bundle.macos.json -- --locked

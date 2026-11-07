@@ -11,14 +11,30 @@ from datetime import timedelta
 
 from backend.campus import load_guard, sign_confirmation
 from backend.deepseek import chat
+from backend.storage import Store, Secrets, user_directory
+from backend.notifications import Notices
+from backend import proxy_control
+from backend import settings, diagnostics, campus_tasks
+from backend.process import run_worker
 from contract.mock import ContractError, Handler, LoopbackHTTPServer, TERMINAL, now, validate
 from core import auth, common, netinfo, speed
 
 
+def internet_probe(cancelled):
+    return run_worker('internet', {}, cancelled, 15)
+
+
+def detail_probe(params, cancelled):
+    return run_worker('details', params, cancelled, 30)
+
+
 class NetworkService:
-    def __init__(self, guard=None, confirmation_key=None):
-        self.scene = "home"
-        self.revision = 1
+    def __init__(self, guard=None, confirmation_key=None, store=None):
+        self.store = store or Store()
+        self.secrets = Secrets(self.store)
+        self.scene = self.store.get('scene', 'unselected' if store is not None else 'home')
+        self.revision = self.store.get('scene_revision', 0) + 1
+        self.store.set_many({'scene_revision': self.revision})
         self.condition = threading.Condition()
         self.tasks = {}
         self.events = {}
@@ -28,6 +44,10 @@ class NetworkService:
         self.confirmation_key = confirmation_key
         self.previews = {}
         self.executions = {}
+        self.task_params = {}
+        self.notices = Notices()
+        self.portal_candidates = []
+        self.proxy = proxy_control.ProxyControl(self)
 
     def check_revision(self, revision):
         if revision != self.revision:
@@ -67,8 +87,11 @@ class NetworkService:
         self.condition.notify_all()
 
     def transition(self, task, state):
+        if task['state'] in TERMINAL:
+            return
         task["state"] = state
         self.emit(task, "state", {"state": state})
+        self.store.task(task, task.get('scene', self.scene))
 
     def record(self, task, target, source, result, measurement=None, unit=None):
         evidence = {
@@ -80,6 +103,23 @@ class NetworkService:
         task["evidence"].append(evidence)
         self.emit(task, "evidence", evidence)
 
+    def resume_guard(self):
+        if not self.guard_available() or not self.store.get('guard_wanted', False):
+            return
+        if self.guard.thread is not None and self.guard.thread.is_alive():
+            return
+        if self.guard.failure_reason in {'credential_error', 'interactive_required', 'session_conflict'}:
+            return
+        fingerprint = self.guard.fingerprint()
+        if fingerprint is not None:
+            self.guard.start(fingerprint, self.background_guard)
+
+    def background_guard(self, result):
+        with self.condition:
+            if self.scene != 'campus' or not self.store.get('guard_wanted', False):
+                return
+            self.store.event(self.scene, 'guard_check', {'result': result})
+
     def diagnose(self, task):
         try:
             gateway = bool(netinfo.get_gateway())
@@ -87,10 +127,14 @@ class NetworkService:
                 if task["state"] in TERMINAL:
                     return
                 self.record(task, "默认网关", "system", "normal" if gateway else "unknown")
-            online = auth.check_internet()
+            online = internet_probe(lambda: task['state'] in TERMINAL)
+            details = detail_probe(self.task_params.get(task['taskId'], {}),
+                                   lambda: task['state'] in TERMINAL)
             with self.condition:
                 if task["state"] in TERMINAL:
                     return
+                for target, source, observed, measurement, unit in details:
+                    self.record(task, target, source, observed, measurement, unit)
                 result = "normal" if online else "abnormal"
                 self.record(task, "外网连通探针", "probe", result)
                 self.observation = (gateway, result, now().isoformat())
@@ -114,17 +158,20 @@ class NetworkService:
                     raise InterruptedError
 
         try:
-            measurements = speed.run_speed_test(
-                download_bytes=1_000_000, upload_bytes=200_000, progress=progress,
-            )
+            measurements = run_worker('speed', self.task_params.get(task['taskId'], {}),
+                                      lambda: task['state'] in TERMINAL, 60)
             with self.condition:
                 if task["state"] in TERMINAL:
                     return
                 for key, label, unit in (
                     ("latency_ms", "延迟", "ms"), ("jitter_ms", "抖动", "ms"),
                     ("download_mbps", "下载", "Mbps"), ("upload_mbps", "上传", "Mbps"),
+                    ('loaded_latency_ms', '传输负载期间延迟（TCP/TLS）', 'ms'),
+                    ('packet_loss_pct', 'ICMP 丢包率（10样本，目标1.1.1.1）', '%'),
                 ):
-                    self.record(task, label, "probe", "normal", measurements[key], unit)
+                    value = measurements.get(key)
+                    self.record(task, label, "probe", "normal" if value is not None else 'unknown', value, unit)
+                task['conditions'] = measurements.get('conditions', {})
                 self.transition(task, "succeeded")
         except Exception:
             with self.condition:
@@ -141,9 +188,11 @@ class NetworkService:
             oldest = next(key for key, task in self.tasks.items() if task["state"] in TERMINAL)
             del self.tasks[oldest]
             del self.events[oldest]
+            self.task_params.pop(oldest, None)
         task_id = secrets.token_hex(8)
         task = {
             "taskId": task_id, "kind": kind, "sceneRevision": self.revision,
+            "scene": self.scene, "createdAt": now().isoformat(),
             "state": "queued", "evidence": [], "nextSteps": [], "executedActions": [],
         }
         self.tasks[task_id] = task
@@ -151,13 +200,16 @@ class NetworkService:
         self.transition(task, "queued")
         return task
 
-    def start_diagnosis(self, kind="diagnose"):
+    def start_diagnosis(self, kind="diagnose", params=None):
         if self.active is not None:
             raise ContractError(409, "ACTION_CONFLICT")
         task = self.create_task(kind)
+        self.task_params[task['taskId']] = params or {}
         self.active = task
         self.transition(task, "running")
         worker = self.diagnose if kind == "diagnose" else self.measure_speed
+        if kind in {'portal_discovery', 'profile_validation'}:
+            worker = lambda task: campus_tasks.run(self, task)
         threading.Thread(target=worker, args=(task,), daemon=True).start()
         return task
 
@@ -235,6 +287,8 @@ class NetworkService:
         ):
             raise ContractError(409, "ACTION_CONFLICT")
         task = self.create_task(action)
+        if action == 'campus_guard':
+            self.store.set_many({'guard_wanted': enabled})
         self.transition(task, "running")
         task["executedActions"] = [action]
         if enabled and not original:
@@ -257,9 +311,27 @@ class NetworkService:
         with self.condition:
             if task["state"] not in TERMINAL and not self.guard.stop_event.is_set():
                 self.record(task, "校园认证后连通性复测", "probe", result)
+                if self.guard.failure_reason:
+                    task['nextSteps'] = ['校园认证需要人工处理：' + self.guard.failure_reason]
                 self.transition(task, "succeeded" if result == "normal" else "partial")
 
     def route(self, method, path, body):
+        if path == '/v1/sharing/guides' and method == 'GET':
+            return 200, 'ExtensionResponse', self.proxy.guides()
+        if path == '/v1/campus/sessions' and method == 'GET':
+            from backend.campus_sessions import snapshot
+            return 200, 'ExtensionResponse', snapshot(self)
+        if path == '/v1/notifications' and method == 'GET':
+            return 200, 'ExtensionResponse', {'notifications': self.notices.drain() if self.store.get('notifications', True) else []}
+        if path == '/v1/proxy' and method == 'GET':
+            return 200, 'ExtensionResponse', self.proxy.snapshot()
+        if path == '/v1/actions/preview' and body['action'] in proxy_control.ACTIONS:
+            return 200, 'PreviewResponse', self.proxy.preview(body)
+        if path == '/v1/actions/execute' and (body['previewId'] in self.proxy.previews or body['idempotencyKey'] in self.proxy.executed):
+            return 200, 'ExtensionResponse', self.proxy.execute(body)
+        extra = settings.routes(self, method, path, body)
+        if extra is not None:
+            return 200, 'ExtensionResponse', extra
         if (method, path) == ("GET", "/v1/status"):
             return 200, "StatusResponse", self.status()
         if (method, path) == ("GET", "/v1/capabilities"):
@@ -273,6 +345,8 @@ class NetworkService:
                         ("diagnose", True), ("report", True),
                         ("speed", True), ("campus_auth", self.guard_available()),
                         ("campus_guard", self.guard_available()),
+                        ("portal_discovery", self.scene == 'campus'),
+                        ("profile_validation", self.scene == 'campus'),
                     )
                 ],
             }
@@ -286,13 +360,17 @@ class NetworkService:
                     self.cancel(task)
                 self.scene = body["scene"]
                 self.revision += 1
+                self.store.set_many({'scene': self.scene, 'scene_revision': self.revision})
                 self.observation = None
+                self.resume_guard()
             return 200, "StatusResponse", self.status()
         if (method, path) == ("POST", "/v1/tasks"):
             self.check_revision(body["sceneRevision"])
             if body["kind"] == "campus_auth":
                 raise ContractError(403, "CONFIRMATION_REQUIRED")
-            return 202, "TaskResponse", self.start_diagnosis(body["kind"])
+            if body['kind'] in {'portal_discovery', 'profile_validation'} and self.scene != 'campus':
+                raise ContractError(409, 'UNSUPPORTED_CAPABILITY')
+            return 202, "TaskResponse", self.start_diagnosis(body["kind"], body['params'])
         if method == "POST" and path == "/v1/actions/preview":
             return 200, "PreviewResponse", self.preview_guard(body)
         if method == "POST" and path == "/v1/actions/execute":
@@ -313,14 +391,34 @@ class NetworkService:
 
 
 class LocalHandler(Handler):
+    def request_schema(self, method, path):
+        return {
+            ('PUT', '/v1/settings'): 'SettingsWrite',
+            ('POST', '/v1/profiles'): 'ProfileWrite',
+            ('POST', '/v1/profiles/select'): 'ProfileId',
+            ('POST', '/v1/profiles/delete'): 'ProfileId',
+            ('POST', '/v1/profiles/import'): 'ProfileImport',
+            ('POST', '/v1/history/clear'): 'Empty',
+        }.get((method, path))
+
     def dispatch(self, body):
         if (self.command, self.path) != ("POST", "/v1/chat"):
-            return super().dispatch(body)
+            try:
+                return super().dispatch(body)
+            except (ValueError, KeyError):
+                raise ContractError(400, 'INVALID_INPUT') from None
+            except (RuntimeError, OSError):
+                raise ContractError(409, 'PERMISSION_REQUIRED') from None
         if not self.server.chat_slot.acquire(blocking=False):
             raise ContractError(409, "ACTION_CONFLICT")
         try:
             result = chat(
-                self.server.service, body["prompt"], key=self.server.model_key,
+                self.server.service, body["prompt"], key=(
+                    (self.server.service.secrets.get('model')
+                     if self.server.service.store.get('model_key_configured', False)
+                     else self.server.model_key)
+                    if self.server.service.store.get('cloud_consent', False) else None
+                ),
                 diagnosis_requested=body["diagnosisRequested"], scene_revision=body["sceneRevision"],
             )
             return 200, "ChatResponse", result
@@ -366,9 +464,20 @@ def main(*, watch_parent=False):
         raise SystemExit("The network sidecar supports macOS and Windows.")
     with LoopbackHTTPServer(("127.0.0.1", 0), LocalHandler) as server:
         key = os.environ.pop("CNM_CONFIRMATION_KEY", "")
-        allow_http = os.environ.pop("CNM_ALLOW_LEGACY_CAMPUS_HTTP", "") == "1"
-        guard = load_guard(allow_legacy_http=allow_http) if len(key) >= 32 else None
-        server.service = NetworkService(guard, key.encode() if guard is not None else None)
+        os.environ.pop("CNM_ALLOW_LEGACY_CAMPUS_HTTP", None)
+        guard = None  # Legacy data is imported without enabling authentication.
+        store = Store(user_directory() / 'networkdesk.sqlite3')
+        server.service = NetworkService(guard, key.encode() if len(key) >= 32 else None, store)
+        from backend.migration import migrate
+        try:
+            migrate(server.service)
+        except (OSError, RuntimeError, ValueError):
+            server.service.notices.push('migration', '旧档案导入未完成，原数据已保留。可在设置中重新建立档案。')
+        if store.get('active_profile'):
+            server.service.guard = settings.active_guard(server.service)
+        from backend.lifecycle import Monitor
+        monitor = Monitor(server.service)
+        monitor.start()
         server.chat_slot = threading.Lock()
         server.model_key = os.environ.pop("DEEPSEEK_API_KEY", None)
         parent_token = os.environ.pop("CNM_SESSION_TOKEN", None)
@@ -389,8 +498,12 @@ def main(*, watch_parent=False):
         except KeyboardInterrupt:
             pass
         finally:
+            monitor.close()
+            server.service.proxy.close()
             if guard is not None:
                 guard.stop()
+            if server.service.guard is not None:
+                server.service.guard.stop()
 
 
 if __name__ == "__main__":

@@ -10,10 +10,17 @@ from backend.campus import CampusGuard, sign_confirmation
 from backend.desktop import confirm_action
 from backend.service import LocalHandler, NetworkService
 from contract.mock import ContractError, LoopbackHTTPServer
+from core import auth
 
 
 class ServiceTest(unittest.TestCase):
     def setUp(self):
+        details = patch('backend.service.detail_probe', return_value=[])
+        details.start()
+        self.addCleanup(details.stop)
+        internet = patch('backend.service.internet_probe', side_effect=lambda cancelled: auth.check_internet())
+        internet.start()
+        self.addCleanup(internet.stop)
         with patch("socket.getfqdn", side_effect=AssertionError("Loopback startup tried to resolve DNS")):
             self.server = LoopbackHTTPServer(("127.0.0.1", 0), LocalHandler)
         self.server.token = "test-token"
@@ -164,7 +171,7 @@ class ServiceTest(unittest.TestCase):
             login.assert_called_once()
 
     def test_speed_and_model_offline_fallback(self):
-        with patch("core.speed.run_speed_test", return_value={
+        with patch("backend.service.run_worker", return_value={
             "latency_ms": 10, "jitter_ms": 1, "download_mbps": 50, "upload_mbps": 20,
             "remote_ip": "192.0.2.1",
         }):
@@ -172,7 +179,8 @@ class ServiceTest(unittest.TestCase):
             path = "/v1/tasks/" + task["taskId"]
             self.request(path + "/events")
         report = self.request("/v1/reports/" + task["taskId"])
-        self.assertEqual(len(report["evidence"]), 4)
+        self.assertEqual(len(report["evidence"]), 6)
+        self.assertEqual(report["evidence"][-1]["result"], "unknown")
         self.assertNotIn("192.0.2.1", json.dumps(report))
         reply = self.request("/v1/chat", {
             "prompt": "查看网络状态", "sceneRevision": 1, "diagnosisRequested": False,

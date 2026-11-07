@@ -9,6 +9,7 @@ dist/
 *.spec
 !mobile/buildozer.spec
 .venv/
+.venv-dev/
 release/
 __pycache__/
 *.pyc

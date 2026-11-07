@@ -9,9 +9,14 @@ import certifi
 from jsonschema import ValidationError
 
 from backend.agent_tools import AgentTurn
+from backend.privacy import redact, redact_value
 from contract.mock import ContractError, ROOT, SCHEMA, TERMINAL
 
 DESCRIPTIONS = {
+    "prepare_action": "提出本机操作计划并预览影响；不会执行。用户必须在界面和原生窗口确认。",
+    "read_proxy": "读取本机代理范围、节点组和共享运行状态，不包含订阅凭据或设备IP。",
+    "read_history": "读取当前场景最近5个任务与相同测试条件的对照，作为分析依据。",
+    "read_campus": "读取校园档案数量、认证可用性和守护状态，不包含账号密码。",
     "read_status": "读取当前场景、场景版本和最近一次本机网络观察。",
     "start_light_diagnosis": "在用户授权本轮检测时，发起低流量本机网络检查。",
     "read_task_evidence": "读取当前轮次授权任务的脱敏证据和下一步。",
@@ -38,6 +43,16 @@ def complete(key, messages, tools):
         return json.load(response)["choices"][0]["message"]
 
 
+def expanded_schema(value):
+    if isinstance(value, dict):
+        if '$ref' in value:
+            return expanded_schema(SCHEMA['$defs'][value['$ref'].split('/')[-1]])
+        return {key: expanded_schema(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [expanded_schema(item) for item in value]
+    return value
+
+
 def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), scene_revision=None):
     with service.condition:
         if scene_revision is not None:
@@ -51,13 +66,13 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
             "使用证据 ID 引用检测，区分观察与推测。只有应用本身可以执行修复。"
             f"当前 sceneRevision 为 {status['sceneRevision']}。"
         )},
-        {"role": "user", "content": prompt},
+        {"role": "user", "content": redact(prompt)},
     ]
     catalog = json.loads((ROOT / "agent-tools.json").read_text(encoding="utf-8"))
     tools = [
         {"type": "function", "function": {
             "name": entry["name"], "description": DESCRIPTIONS[entry["name"]],
-            "parameters": SCHEMA["$defs"][entry["inputSchema"]["$ref"].split("/")[-1]],
+            "parameters": expanded_schema(SCHEMA["$defs"][entry["inputSchema"]["$ref"].split("/")[-1]]),
         }}
         for entry in catalog["tools"]
         if diagnosis_requested or entry["name"] != "start_light_diagnosis"
@@ -71,8 +86,8 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
                     answer = message.get("content")
                     if isinstance(answer, str) and answer.strip():
                         turn.call("read_status", {})
-                        return {"text": answer, "source": "deepseek", "evidenceIds": sorted(evidence_ids),
-                                "taskIds": sorted(turn.task_ids)}
+                        return {"text": redact(answer), "source": "deepseek", "evidenceIds": sorted(evidence_ids),
+                                "taskIds": sorted(turn.task_ids), "proposals": turn.proposals}
                     break
                 messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
                 for call in calls:
@@ -95,7 +110,7 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
                     except (ValueError, ValidationError):
                         result = {"error": "INVALID_INPUT"}
                     messages.append({"role": "tool", "tool_call_id": call["id"],
-                                     "content": json.dumps(result, ensure_ascii=False)})
+                                     "content": json.dumps(redact_value(result), ensure_ascii=False)})
         except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
             pass
     status = turn.call("read_status", {})
@@ -106,4 +121,4 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
     summary = {"unknown": "当前网络状态尚未检测。", "normal": "最近一次外网检测正常。",
                "abnormal": "最近一次外网检测异常。"}
     return {"text": "模型暂不可用。" + summary[status["connection"]], "source": "local",
-            "evidenceIds": sorted(evidence_ids), "taskIds": sorted(turn.task_ids)}
+            "evidenceIds": sorted(evidence_ids), "taskIds": sorted(turn.task_ids), "proposals": turn.proposals}

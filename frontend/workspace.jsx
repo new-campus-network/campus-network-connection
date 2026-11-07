@@ -76,7 +76,7 @@ export function AgentChat({ context, task, latestResult, onCheck, onCancel, onSe
     if (live) {
       const reply = await live.ask(question, diagnosisRequested);
       if (reply) {
-        setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source }]);
+        setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source, proposals: reply.proposals }]);
         setDraft('');
       }
       return;
@@ -95,9 +95,19 @@ export function AgentChat({ context, task, latestResult, onCheck, onCancel, onSe
     </header>
     <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
       <p><strong>网络助手</strong> 你可以问我当前网络状态，或在这里查看检测、修复确认和复测。{!live && '当前对话使用本地规则演示。'}</p>
-      {messages.map(({ question, reply, source }, index) => <React.Fragment key={index}>
+      {messages.map(({ question, reply, source, proposals }, index) => <React.Fragment key={index}>
         <p className="chat-user"><strong>你</strong> {question}</p>
         <p><strong>{source === 'deepseek' ? 'DeepSeek' : source ? '本地助手' : '网络助手'}</strong> {reply}</p>
+        {proposals?.map((proposal, proposalIndex) => <div className="chat-tool" key={proposalIndex}>
+          <p>待确认计划：{proposal.impact}</p>
+          <pre>{JSON.stringify(proposal.params, null, 2)}</pre>
+          <button disabled={live.busy || proposal.handled} onClick={async () => {
+            const { impact, handled, ...request } = proposal;
+            const result = await live.approve(request);
+            if (result) setMessages(items => items.map((item, i) => i !== index ? item : { ...item,
+              proposals: item.proposals.map((value, j) => j === proposalIndex ? { ...value, handled: true } : value) }));
+          }}>查看原生确认并执行</button>
+        </div>)}
       </React.Fragment>)}
       {liveTask && <TaskEvidence task={liveTask}>
         {activeTask(liveTask) && <button className="secondary" disabled={live.busy} onClick={live.cancel}>取消检测</button>}

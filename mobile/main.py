@@ -56,7 +56,7 @@ from startup_status import initial_network_status  # noqa: E402
 _FONT_PATH = os.path.join(_HERE, "assets", "NotoSansSC.ttf")
 _FONT_NAME = _FONT_PATH if os.path.isfile(_FONT_PATH) else "Roboto"
 
-APP_TITLE = "校园网连接管家"
+APP_TITLE = "个人网络助手"
 METHODS = [("cmcc", "移动"), ("unicom", "联通"), ("teacher", "教师")]
 BG = (0.043, 0.071, 0.125, 1)
 CARD = (0.075, 0.114, 0.180, 1)
@@ -108,6 +108,7 @@ class Root(BoxLayout):
             widget, "text_size", (size[0], None)))
         form.add_widget(self.lbl_auth_warning)
         self.add_widget(form)
+        self.campus_widgets = [(form, 348)]
 
         row = BoxLayout(size_hint_y=None, height=48, spacing=8)
         self.btn_login = Button(text="立即登录", background_color=ACCENT,
@@ -119,6 +120,7 @@ class Root(BoxLayout):
         row.add_widget(self.btn_login)
         row.add_widget(self.btn_guard)
         self.add_widget(row)
+        self.campus_widgets.append((row, 48))
 
         self.lbl_log = Label(text="", color=MUTED, font_size="11sp",
                              font_name=_FONT_NAME,
@@ -156,7 +158,7 @@ class Root(BoxLayout):
 class CampusNetMobile(App):
     def build(self):
         self.title = APP_TITLE
-        self.root = Root(self)
+        self.workspace = Root(self)
         self._guard_event = None
         self._guard_poll_event = None
         self._android_guard_requested = False
@@ -171,7 +173,13 @@ class CampusNetMobile(App):
             self._guard_poll_event = Clock.schedule_interval(
                 lambda _dt: self._refresh_guard_state(), GUARD_STATE_POLL_INTERVAL)
             Clock.schedule_once(lambda _dt: self._refresh_guard_state(), 0.7)
-        return self.root
+        from scene_ui import attach
+        attach(self.workspace, self, _FONT_NAME)
+        self.workspace.size_hint_y = None
+        self.workspace.bind(minimum_height=self.workspace.setter('height'))
+        scroller = ScrollView()
+        scroller.add_widget(self.workspace)
+        return scroller
 
     @staticmethod
     def _is_android():
@@ -194,6 +202,7 @@ class CampusNetMobile(App):
         return False
 
     def _start_android_acceptance_guard(self, _dt):
+        self.choose_scene("campus")
         self._start_android_guard(True)
         if self._android_guard_requested:
             print("CNM_ANDROID_FOREGROUND_SERVICE_START_REQUESTED", flush=True)
@@ -213,16 +222,16 @@ class CampusNetMobile(App):
             if self._is_android():
                 data, cleanup_pending = load_android_profile(source_path, legacy_path)
                 if cleanup_pending:
-                    self.root.log("加密档案已加载，但旧明文档案暂时无法删除；请检查应用存储权限后重试。")
+                    self.workspace.log("加密档案已加载，但旧明文档案暂时无法删除；请检查应用存储权限后重试。")
             else:
                 data = load_profile_data_if_present(source_path)
-            self.root.in_user.text = data.get("username", "")
-            self.root.in_pass.text = data.get("password", "")
-            self.root.in_auth.text = data.get("auth_url", auth.DEFAULT_AUTH_URL)
+            self.workspace.in_user.text = data.get("username", "")
+            self.workspace.in_pass.text = data.get("password", "")
+            self.workspace.in_auth.text = data.get("auth_url", auth.DEFAULT_AUTH_URL)
             name = dict(METHODS).get(data.get("method", "cmcc"), "移动")
-            self.root.sp_method.text = name
+            self.workspace.sp_method.text = name
         except Exception as exc:
-            self.root.log("本地档案未加载或迁移失败：%s" % type(exc).__name__)
+            self.workspace.log("本地档案未加载或迁移失败：%s" % type(exc).__name__)
 
     def _save_profile(self):
         try:
@@ -230,18 +239,28 @@ class CampusNetMobile(App):
             write_profile(self._cfg_path, self._form_data())
             return True
         except Exception:
-            self.root.log("档案保存失败:\n" + traceback.format_exc(limit=1))
+            self.workspace.log("档案保存失败:\n" + traceback.format_exc(limit=1))
             return False
 
     def _form_data(self):
         method = "cmcc"
         for key, name in METHODS:
-            if name == self.root.sp_method.text:
+            if name == self.workspace.sp_method.text:
                 method = key
-        return {"username": self.root.in_user.text.strip(),
-                "password": self.root.in_pass.text,
+        return {"username": self.workspace.in_user.text.strip(),
+                "password": self.workspace.in_pass.text,
                 "method": method,
-                "auth_url": self.root.in_auth.text.strip() or auth.DEFAULT_AUTH_URL}
+                "auth_url": self.workspace.in_auth.text.strip() or auth.DEFAULT_AUTH_URL,
+                "network_binding": self._network_binding()}
+
+    def _network_binding(self):
+        if self._is_android():
+            try:
+                from network_identity import current
+                return current()
+            except Exception:
+                return None
+        return None
 
     def _profile(self):
         data = self._form_data()
@@ -255,58 +274,68 @@ class CampusNetMobile(App):
         # Kivy widgets belong to the UI thread. Snapshot values before starting
         # the worker instead of reading TextInput/Spinner properties there.
         auth_url = self._form_data()["auth_url"]
+        if getattr(self, "scene", "campus") != "campus":
+            self.workspace.set_status("请使用检查网络获取当前场景证据", ok=None, source="network")
+            return
 
         def work():
             status, healthy, error_type = initial_network_status(auth, auth_url)
             if error_type:
-                self.root.log("网络状态检测失败：%s" % error_type)
-            self.root.set_status(status, ok=healthy, source="network")
+                self.workspace.log("网络状态检测失败：%s" % error_type)
+            self.workspace.set_status(status, ok=healthy, source="network")
         threading.Thread(target=work, daemon=True).start()
 
     # ---------- 登录 / 保活 ----------
 
     def manual_login(self):
+        if getattr(self, "scene", "campus") != "campus":
+            return
         data = self._form_data()
         if not data["username"] or not data["password"]:
-            self.root.set_status("请先填写账号和密码", ok=False)
+            self.workspace.set_status("请先填写账号和密码", ok=False)
+            return
+        if self._is_android() and not self._network_binding():
+            self.workspace.set_status('需要连接已授权的校园 Wi-Fi，未发送凭据', ok=False)
             return
         self._save_profile()
         profile = self._profile()
-        self.root.set_status("正在登录…", ok=None)
+        self.workspace.set_status("正在登录…", ok=None)
 
         def work():
             ok = auth.ensure_login(profile,
-                                   on_log=lambda m: self.root.log(m))
-            self.root.set_status("登录成功，校园网在线" if ok else "登录失败，请检查账号密码/名额",
+                                   on_log=lambda m: self.workspace.log(m))
+            self.workspace.set_status("登录成功，校园网在线" if ok else "登录失败，请检查账号密码/名额",
                                  ok=ok)
             Clock.schedule_once(lambda _dt: self.refresh_status(), 1)
         threading.Thread(target=work, daemon=True).start()
 
     def toggle_guard(self):
+        if getattr(self, "scene", "campus") != "campus":
+            return
         if self._is_android():
             if self._android_guard_requested:
                 self._stop_android_guard()
             else:
                 data = self._form_data()
                 if not data["username"] or not data["password"]:
-                    self.root.set_status("请先填写账号和密码", ok=False)
+                    self.workspace.set_status("请先填写账号和密码", ok=False)
                     return
                 if not self._save_profile():
-                    self.root.set_status("档案保存失败，后台保活未开启", ok=False)
+                    self.workspace.set_status("档案保存失败，后台保活未开启", ok=False)
                     return
                 self._request_notification_permission(self._start_android_guard)
             return
         if self._guard_event:
             self._guard_event.cancel()
             self._guard_event = None
-            self.root.btn_guard.text = "开启保活"
-            self.root.log("保活已停止")
+            self.workspace.btn_guard.text = "开启保活"
+            self.workspace.log("保活已停止")
             return
         self._save_profile()
         self._guard_event = Clock.schedule_interval(lambda _dt: self._guard_tick(),
                                                     KEEPALIVE_INTERVAL)
-        self.root.btn_guard.text = "停止保活"
-        self.root.log("保活已开启（每 %d 秒检测，前台有效）" % KEEPALIVE_INTERVAL)
+        self.workspace.btn_guard.text = "停止保活"
+        self.workspace.log("保活已开启（每 %d 秒检测，前台有效）" % KEEPALIVE_INTERVAL)
         self._guard_tick()
 
     def _request_notification_permission(self, continuation):
@@ -329,12 +358,14 @@ class CampusNetMobile(App):
 
             request_permissions([permission], completed)
         except Exception as exc:
-            self.root.log("无法检查通知权限：%s" % type(exc).__name__)
-            self.root.set_status("需要允许通知，才能开启后台保活", ok=False)
+            self.workspace.log("无法检查通知权限：%s" % type(exc).__name__)
+            self.workspace.set_status("需要允许通知，才能开启后台保活", ok=False)
 
     def _start_android_guard(self, permission_granted):
+        if getattr(self, "scene", "campus") != "campus":
+            return
         if not permission_granted:
-            self.root.set_status("未允许通知，后台保活未开启", ok=False)
+            self.workspace.set_status("未允许通知，后台保活未开启", ok=False)
             return
         try:
             from jnius import autoclass
@@ -346,14 +377,14 @@ class CampusNetMobile(App):
             service.start(activity, "icon", "校园网连接管家",
                           "校园网保活正在运行", argument)
             self._android_guard_requested = True
-            self.root.btn_guard.text = "停止保活"
-            self.root.set_status("后台保活服务正在启动…", ok=None)
-            self.root.log("已启动 Android 前台保活服务")
+            self.workspace.btn_guard.text = "停止保活"
+            self.workspace.set_status("后台保活服务正在启动…", ok=None)
+            self.workspace.log("已启动 Android 前台保活服务")
             Clock.schedule_once(lambda _dt: self._refresh_guard_state(), 1)
         except Exception as exc:
             self._android_guard_requested = False
-            self.root.set_status("后台保活启动失败：%s" % type(exc).__name__, ok=False)
-            self.root.log("请检查通知权限和 Android 前台服务配置")
+            self.workspace.set_status("后台保活启动失败：%s" % type(exc).__name__, ok=False)
+            self.workspace.log("请检查通知权限和 Android 前台服务配置")
 
     def _stop_android_guard(self):
         try:
@@ -362,10 +393,10 @@ class CampusNetMobile(App):
             service = autoclass(ANDROID_SERVICE_CLASS)
             service.stop(activity)
         except Exception as exc:
-            self.root.log("停止后台保活时出现问题：%s" % type(exc).__name__)
+            self.workspace.log("停止后台保活时出现问题：%s" % type(exc).__name__)
         self._android_guard_requested = False
-        self.root.btn_guard.text = "开启保活"
-        self.root.set_status("正在停止后台保活…", ok=None)
+        self.workspace.btn_guard.text = "开启保活"
+        self.workspace.set_status("正在停止后台保活…", ok=None)
 
         def mark_stopped(_dt):
             try:
@@ -392,33 +423,35 @@ class CampusNetMobile(App):
                 state = json.load(stream)
             active = state_is_fresh(state)
             self._android_guard_requested = active
-            self.root.btn_guard.text = "停止保活" if active else "开启保活"
+            self.workspace.btn_guard.text = "停止保活" if active else "开启保活"
             if active:
-                self.root.set_status(state.get("message", "后台保活运行中"),
+                self.workspace.set_status(state.get("message", "后台保活运行中"),
                                      ok=state.get("status") == "online")
             elif state.get("status") == "stopped":
-                self.root.set_status("校园网保活已停止", ok=None)
+                self.workspace.set_status("校园网保活已停止", ok=None)
             else:
-                self.root.set_status("后台保活状态未知或服务已停止", ok=False)
+                self.workspace.set_status("后台保活状态未知或服务已停止", ok=False)
         except (OSError, ValueError):
             self._android_guard_requested = False
-            self.root.btn_guard.text = "开启保活"
+            self.workspace.btn_guard.text = "开启保活"
 
     def _guard_tick(self):
+        if getattr(self, "scene", "campus") != "campus":
+            return
         profile = self._profile()
         auth_url = profile["auth_url"]
 
         def work():
             if not auth.auth_reachable(auth_url):
-                self.root.set_status("非校园网环境，保活休眠", ok=None)
+                self.workspace.set_status("非校园网环境，保活休眠", ok=None)
                 return
             if not auth.check_auth(auth_url) or not auth.check_internet():
-                self.root.log("检测到掉线，自动重登…")
+                self.workspace.log("检测到掉线，自动重登…")
                 ok = auth.ensure_login(profile,
-                                       on_log=lambda m: self.root.log(m))
-                self.root.set_status("掉线已自动恢复" if ok else "自动重登失败", ok=ok)
+                                       on_log=lambda m: self.workspace.log(m))
+                self.workspace.set_status("掉线已自动恢复" if ok else "自动重登失败", ok=ok)
             else:
-                self.root.set_status("校园网在线（保活中）", ok=True)
+                self.workspace.set_status("校园网在线（保活中）", ok=True)
         threading.Thread(target=work, daemon=True).start()
 
 

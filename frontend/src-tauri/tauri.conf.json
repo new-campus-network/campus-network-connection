@@ -1,6 +1,6 @@
 {
   "productName": "个人网络助手",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "com.campusnettools.networkdesk",
   "build": {
     "beforeDevCommand": "npm run dev -- --host 127.0.0.1 --port 1420 --strictPort",
@@ -9,8 +9,19 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{"label":"main","title":"个人网络助手","width":1200,"height":800}],
-    "security": {"csp":"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"}
+    "windows": [
+      {
+        "label": "main",
+        "title": "个人网络助手",
+        "width": 1200,
+        "height": 800
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
   },
-  "bundle": {"active": false}
+  "bundle": {
+    "active": false
+  }
 }

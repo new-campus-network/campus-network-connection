@@ -72,3 +72,9 @@ buildozer android debug   # 产物在 bin/*.apk
 - **凭据**：Keystore AES-GCM helper 已纳入 Android 源码并随 API 36 APK 构建；实体设备上的加解密、明文档案迁移、密钥轮换和密钥丢失恢复仍待验证。本机无 adb 和 Android SDK。
 - **发布状态**：run `39010889130` 的是 unsigned debug APK；run `38856949123` 的 unsigned AAB 也不可上传 Play。两者都不代表真机验收或 Play 接收。signed 模式需要上述 keystore secrets；商店内测/生产发布和审核尚未完成。
 - iOS 系统 IKEv2 客户端与 Mac 端 enrollment 路线见 `../ios/CampusNetCompanion/README.md`；App Store build、签名、设备验收和上架尚未完成。
+
+## 5.7.0 双场景新版
+
+复用现有 Kivy / Android Keystore / specialUse 前台服务与原包名。家庭场景禁用校园表单并停止校园服务；检查、限流量测速、场景记录和网络助手独立可用。开启云端上传前需同意，模型密钥写入 Keystore 保护的独立文件。
+
+原直装签名指纹须保持 `a6a3451d09b6ec3b34f12ee07193233b812a04acd2ba711ab56dd466bb6aa613`。新远端尚缺原项目签名Secrets；普通候选名带 `-debug`，不能当作正式覆盖升级包。不要为绕过缺失密钥而生成另一个同包签名，不要卸载旧版来假装升级成功。原密钥恢复后在CI勾选稳定签名，并测试同签名覆盖安装和凭据保留。

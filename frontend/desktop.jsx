@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
-const network = (operation, payload = {}) => invoke('network', { operation, payload });
+export const network = (operation, payload = {}) => invoke('network', { operation, payload });
 export const activeTask = task => ['queued', 'running', 'cancelling'].includes(task?.state);
-export const taskNames = { diagnose: '网络检查', speed: '测速', campus_auth: '校园认证', campus_guard: '校园守护' };
+export const taskNames = { diagnose: '网络检查', speed: '测速', campus_auth: '校园认证', campus_guard: '校园守护',
+  portal_discovery: '门户发现', profile_validation: '门户与网络验证' };
 export const taskStates = { queued: '等待中', running: '运行中', cancelling: '正在取消', cancelled: '已取消', succeeded: '已完成', partial: '部分完成', failed: '失败' };
 export const observations = { normal: '正常', abnormal: '异常', unknown: '待检测' };
 export const guardStates = { inactive: '未启用', running: '运行中', paused: '已暂停' };
@@ -83,10 +84,10 @@ export function useDesktopNetwork(enabled) {
       setCapabilities([]);
       await refresh();
     }),
-    start: kind => run(async () => {
+    start: (kind, params) => run(async () => {
       const result = await network('task', {
         kind, sceneRevision: status.sceneRevision,
-        params: kind === 'diagnose' ? { symptom: 'no_internet' } : {},
+        params: params ?? (kind === 'diagnose' ? { symptom: 'no_internet' } : {}),
       });
       setTask(result);
       if (!activeTask(result)) await refresh();
@@ -102,6 +103,13 @@ export function useDesktopNetwork(enabled) {
         await refresh();
       }
       return reply;
+    }),
+    approve: request => run(async () => {
+      const result = await network('confirm', request);
+      if (result?.taskId) setTask(result);
+      else if (result?.result?.taskId) setTask(result.result);
+      await refresh();
+      return result;
     }),
     confirm: (action, enabled) => run(async () => {
       const result = await network('confirm', {

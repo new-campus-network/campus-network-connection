@@ -20,6 +20,7 @@ class CampusGuard:
         self.thread = None
         self.result = None
         self.persistent = False
+        self.failure_reason = None
 
     @staticmethod
     def supports(profile, allow_legacy_http=False):
@@ -51,6 +52,7 @@ class CampusGuard:
         self.persistent = persistent
         self.stop_event.clear()
         self.result = None
+        self.failure_reason = None
         self.thread = threading.Thread(target=self.run, args=(fingerprint, publish), daemon=True)
         self.thread.start()
 
@@ -58,16 +60,20 @@ class CampusGuard:
         self.stop_event.set()
 
     def run(self, fingerprint, publish):
-        delay = 15
+        failures = 0
         while not self.stop_event.is_set():
             try:
                 self.result = self.check_and_recover(fingerprint)
             except Exception:
                 self.result = "unknown"
             publish(self.result)
-            if not self.persistent:
+            if not self.persistent or self.failure_reason in {'credential_error', 'interactive_required', 'session_conflict'}:
+                self.stop_event.set()
                 break
-            delay = 30 if self.result == "normal" else min(delay * 2, 120)
+            failures = 0 if self.result == 'normal' else failures + 1
+            delay = 60 if self.result == 'normal' else (600 if failures >= 4 else 15 * 2 ** (failures - 1))
+            if failures >= 4:
+                failures = 0
             if self.stop_event.wait(delay):
                 break
 
@@ -78,7 +84,10 @@ class CampusGuard:
         if not auth.check_auth(url):
             if self.stop_event.is_set() or self.fingerprint() != fingerprint:
                 return "unknown"
-            auth.try_login(self.profile)
+            outcome = auth.try_login(self.profile, detail=True)
+            if outcome in {'credential_error', 'interactive_required', 'session_conflict'}:
+                self.failure_reason = outcome
+                return 'abnormal'
         if self.stop_event.is_set() or self.fingerprint() != fingerprint:
             return "unknown"
         return "normal" if auth.check_auth(url) and auth.check_internet() else "abnormal"

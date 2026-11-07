@@ -1,6 +1,8 @@
 """Tool dispatch for a trusted host handling one user turn."""
 
 from copy import deepcopy
+import json
+from backend.privacy import redact_value
 
 from contract.mock import ContractError, validate
 
@@ -12,6 +14,7 @@ class AgentTurn:
             self.revision = service.revision
             self.task_ids = {service.get_task(task_id)["taskId"] for task_id in task_ids}
         self.diagnosis_requested = diagnosis_requested
+        self.proposals = []
 
     def call(self, name, args):
         service = self.service
@@ -42,7 +45,33 @@ class AgentTurn:
                 else:
                     result = service.get_task(task_id)
                     schema = "Task"
+            elif name == 'prepare_action':
+                validate('PreviewRequest', args)
+                if args['action'] not in {'campus_auth', 'campus_guard', 'engine_start', 'engine_stop', 'tun_start', 'node_switch', 'sharing_start', 'sharing_stop', 'speed_test', 'dns_auto', 'dns_public', 'disable_system_proxy', 'reconnect_network', 'restore_network'}:
+                    raise ContractError(403, 'PERMISSION_REQUIRED')
+                if len(self.proposals) >= 4:
+                    raise ContractError(409, 'ACTION_CONFLICT')
+                _, _, preview = service.route('POST', '/v1/actions/preview', args)
+                proposal = dict(args, impact=preview['impact'])
+                self.proposals.append(proposal)
+                return {'requiresUserConfirmation': True, 'impact': preview['impact']}
+            elif name in {'read_proxy', 'read_history', 'read_campus'}:
+                validate('Empty', args)
+                if name == 'read_proxy':
+                    snapshot = service.proxy.snapshot()
+                    result = {'engine': snapshot['engine'], 'nodeCount': len(snapshot['subscription']['nodes']),
+                              'sharingRunning': snapshot['sharing']['running'], 'clientCount': len(snapshot['sharing']['allowed'])}
+                elif name == 'read_history':
+                    from backend.reports import report
+                    data = report(service)
+                    result = {'tasks': data['tasks'][:5], 'comparisons': data['comparisons'][:3]}
+                else:
+                    if service.scene != 'campus':
+                        raise ContractError(409, 'UNSUPPORTED_CAPABILITY')
+                    result = {'profileCount': len(service.store.profiles()), 'guardAvailable': service.guard_available(),
+                              'guardEnabled': service.guard_enabled()}
+                return redact_value(result)
             else:
                 raise ContractError(404, "NOT_FOUND")
             validate(schema, result)
-            return deepcopy(result)
+            return redact_value(deepcopy(result))

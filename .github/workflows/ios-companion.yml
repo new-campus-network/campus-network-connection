@@ -1,9 +1,9 @@
-name: iOS IKEv2 companion
+name: iOS personal network workspace
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/full-project-closure]
+    branches: [main, codex/full-project-closure, codex/full-functional-delivery]
     paths:
       - 'ios/CampusNetCompanion/**'
       - 'ikev2_profile.py'
@@ -17,13 +17,6 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        working-directory: ios/CampusNetCompanion
-        run: xcodegen generate
 
       - name: Test IKEv2 enrollment validation
         working-directory: ios/CampusNetCompanion

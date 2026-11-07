@@ -213,7 +213,7 @@ def check_network_paths():
 
 
 # ---------- 登录 ----------
-def try_login(profile):
+def try_login(profile, detail=False):
     suffix = common.SUFFIX.get(profile.get("login_type", "cmcc"), "@cmcc")
     auth_url = profile.get("auth_url", common.DEFAULT_AUTH_URL)
     origin = _auth_origin(auth_url)
@@ -234,9 +234,24 @@ def try_login(profile):
         # Avoid duplicating the credential-bearing query in the Referer header.
         status, body = http_get(url, timeout=15, physical=True,
                                 referer=origin + "/", login_request=True)
+        if detail:
+            try:
+                payload = json.loads(body[body.index(b'{'):body.rindex(b'}') + 1].decode('utf-8'))
+            except (ValueError, UnicodeError):
+                return "transient"
+            if status == 200 and payload.get("result") == 1:
+                return "accepted"
+            message = str(payload.get("msg", "")).lower()
+            if any(word in message for word in ("密码", "password", "账号不存在", "账号或密码")):
+                return "credential_error"
+            if any(word in message for word in ("验证码", "captcha", "短信")):
+                return "interactive_required"
+            if any(word in message for word in ("设备数", "终端数", "上限", "冲突")):
+                return "session_conflict"
+            return "transient"
         return status == 200 and b"dr1003" in body
     except Exception:
-        return False
+        return "transient" if detail else False
 
 
 def ensure_login(profile, on_log=None, attempts=6, base_delay=2, max_delay=10,

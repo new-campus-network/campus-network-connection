@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 @main
 struct CampusNetCompanionApp: App {
-    var body: some Scene { WindowGroup { CompanionHome() } }
+    var body: some Scene { WindowGroup { NetworkHome() } }
 }
 
 struct CompanionHome: View {

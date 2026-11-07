@@ -173,7 +173,9 @@
                   "campus_auth",
                   "campus_guard",
                   "report",
-                  "speed"
+                  "speed",
+                  "portal_discovery",
+                  "profile_validation"
                 ]
               },
               "available": {
@@ -251,8 +253,17 @@
                 "symptom": {
                   "type": "string",
                   "enum": [
-                    "no_internet"
+                    "no_internet",
+                    "slow",
+                    "dropouts",
+                    "website",
+                    "auth_failure"
                   ]
+                },
+                "website": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^https?://"
                 }
               },
               "required": [
@@ -304,9 +315,72 @@
             },
             "params": {
               "type": "object",
-              "properties": {},
-              "required": [],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "physical"
+                  ]
+                },
+                "budget_bytes": {
+                  "type": "integer",
+                  "minimum": 1000000,
+                  "maximum": 190000000
+                },
+                "server": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^https?://"
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
               "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "sceneRevision",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "portal_discovery"
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "params": {
+              "$ref": "#/$defs/Empty"
+            }
+          },
+          "required": [
+            "kind",
+            "sceneRevision",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "profile_validation"
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "params": {
+              "$ref": "#/$defs/ProfileId"
             }
           },
           "required": [
@@ -331,7 +405,9 @@
             "diagnose",
             "campus_auth",
             "campus_guard",
-            "speed"
+            "speed",
+            "portal_discovery",
+            "profile_validation"
           ]
         },
         "sceneRevision": {
@@ -372,6 +448,21 @@
               "campus_auth"
             ]
           }
+        },
+        "scene": {
+          "type": "string",
+          "enum": [
+            "home",
+            "campus",
+            "unselected"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "conditions": {
+          "type": "object"
         }
       },
       "required": [
@@ -458,42 +549,652 @@
       "additionalProperties": false
     },
     "PreviewRequest": {
-      "type": "object",
-      "properties": {
-        "action": {
-          "type": "string",
-          "enum": [
-            "campus_guard",
-            "campus_auth"
-          ]
-        },
-        "target": {
-          "const": "local"
-        },
-        "params": {
+      "oneOf": [
+        {
           "type": "object",
           "properties": {
-            "enabled": {
-              "type": "boolean"
+            "action": {
+              "type": "string",
+              "enum": [
+                "campus_guard",
+                "campus_auth"
+              ]
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [
-            "enabled"
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
           ],
           "additionalProperties": false
         },
-        "sceneRevision": {
-          "type": "integer",
-          "minimum": 0
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "engine_install"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "engine_start"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "engine_stop"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "node_switch"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "node": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "group",
+                "node"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "subscription_import"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 50000
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^https://"
+                }
+              },
+              "required": [
+                "text",
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_start"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "upstream": {
+                  "type": "boolean"
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1024,
+                  "maximum": 65535
+                }
+              },
+              "required": [
+                "upstream",
+                "port"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_stop"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_approve"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "ip": {
+                  "type": "string",
+                  "format": "ipv4"
+                }
+              },
+              "required": [
+                "ip"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_revoke"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "ip": {
+                  "type": "string",
+                  "format": "ipv4"
+                }
+              },
+              "required": [
+                "ip"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_rotate"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "operation_cancel"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "tun_start"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "campus_logout"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "speed_test"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "physical"
+                  ]
+                },
+                "budget_bytes": {
+                  "type": "integer",
+                  "minimum": 1000000,
+                  "maximum": 190000000
+                },
+                "server": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^https?://"
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "dns_auto"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "dns_public"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "disable_system_proxy"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "reconnect_network"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "restore_network"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "action",
-        "target",
-        "params",
-        "sceneRevision"
-      ],
-      "additionalProperties": false
+      ]
     },
     "Preview": {
       "type": "object",
@@ -945,6 +1646,38 @@
               "items": {
                 "type": "string"
               }
+            },
+            "proposals": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "const": "local"
+                  },
+                  "params": {
+                    "type": "object"
+                  },
+                  "sceneRevision": {
+                    "type": "integer"
+                  },
+                  "impact": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "action",
+                  "target",
+                  "params",
+                  "sceneRevision",
+                  "impact"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -961,6 +1694,814 @@
         "data"
       ],
       "additionalProperties": false
+    },
+    "SettingsWrite": {
+      "type": "object",
+      "properties": {
+        "history_enabled": {
+          "type": "boolean"
+        },
+        "retention_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
+        },
+        "notifications": {
+          "type": "boolean"
+        },
+        "close_to_tray": {
+          "type": "boolean"
+        },
+        "autostart": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "deepseek-flash"
+          ]
+        },
+        "model_key": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "cloud_consent": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "ProfileWrite": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "school": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "campus": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "ssid": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "gateway": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "password": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "auth_url": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "official_url": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "selfservice_url": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "login_type": {
+          "type": "string",
+          "enum": [
+            "cmcc",
+            "unicom",
+            "teacher"
+          ]
+        },
+        "allow_http": {
+          "type": "boolean"
+        },
+        "validated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "auth_url",
+        "username",
+        "login_type"
+      ],
+      "additionalProperties": false
+    },
+    "ProfileId": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "ExtensionResponse": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "requestId",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "ProfileImport": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "networkdesk-profiles-v1"
+        },
+        "profiles": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/ProfileWrite"
+          }
+        }
+      },
+      "required": [
+        "format",
+        "profiles"
+      ],
+      "additionalProperties": false
+    },
+    "AgentReadResult": {
+      "type": "object"
+    },
+    "AgentActionProposal": {
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "campus_guard",
+                "campus_auth"
+              ]
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "engine_install"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "engine_start"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "engine_stop"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "node_switch"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "node": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "group",
+                "node"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "subscription_import"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 50000
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^https://"
+                }
+              },
+              "required": [
+                "text",
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_start"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "upstream": {
+                  "type": "boolean"
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1024,
+                  "maximum": 65535
+                }
+              },
+              "required": [
+                "upstream",
+                "port"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_stop"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_approve"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "ip": {
+                  "type": "string",
+                  "format": "ipv4"
+                }
+              },
+              "required": [
+                "ip"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_revoke"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "ip": {
+                  "type": "string",
+                  "format": "ipv4"
+                }
+              },
+              "required": [
+                "ip"
+              ],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_rotate"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "operation_cancel"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "tun_start"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "campus_logout"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "speed_test"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "physical"
+                  ]
+                },
+                "budget_bytes": {
+                  "type": "integer",
+                  "minimum": 1000000,
+                  "maximum": 190000000
+                },
+                "server": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^https?://"
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "dns_auto"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "dns_public"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "disable_system_proxy"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "reconnect_network"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "restore_network"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   }
 }

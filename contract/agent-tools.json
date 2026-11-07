@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-g0",
+  "version": "0.2.0",
   "tools": [
     {
       "name": "read_status",
@@ -63,6 +63,67 @@
       },
       "outputSchema": {
         "$ref": "schema.json#/$defs/Report"
+      }
+    },
+    {
+      "name": "read_proxy",
+      "scenes": [
+        "unselected",
+        "home",
+        "campus"
+      ],
+      "risk": "A0",
+      "scope": "current_scene_redacted",
+      "inputSchema": {
+        "$ref": "schema.json#/$defs/Empty"
+      },
+      "outputSchema": {
+        "$ref": "schema.json#/$defs/AgentReadResult"
+      }
+    },
+    {
+      "name": "read_history",
+      "scenes": [
+        "unselected",
+        "home",
+        "campus"
+      ],
+      "risk": "A0",
+      "scope": "current_scene_redacted",
+      "inputSchema": {
+        "$ref": "schema.json#/$defs/Empty"
+      },
+      "outputSchema": {
+        "$ref": "schema.json#/$defs/AgentReadResult"
+      }
+    },
+    {
+      "name": "read_campus",
+      "scenes": [
+        "campus"
+      ],
+      "risk": "A0",
+      "scope": "current_scene_redacted",
+      "inputSchema": {
+        "$ref": "schema.json#/$defs/Empty"
+      },
+      "outputSchema": {
+        "$ref": "schema.json#/$defs/AgentReadResult"
+      }
+    },
+    {
+      "name": "prepare_action",
+      "scenes": [
+        "home",
+        "campus"
+      ],
+      "risk": "A2",
+      "scope": "preview_only_user_confirmation_required",
+      "inputSchema": {
+        "$ref": "schema.json#/$defs/AgentActionProposal"
+      },
+      "outputSchema": {
+        "$ref": "schema.json#/$defs/AgentReadResult"
       }
     }
   ],
