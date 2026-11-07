@@ -52,6 +52,10 @@ on:
       - tests/test_p4a_special_use_patch.py
       - tests/test_android_acceptance.py
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     name: 构建 Android APK (debug)

@@ -6,14 +6,14 @@
 本模块改用 pyobjc 在 Tk 主线程创建 NSStatusItem, 菜单动作经主线程事件
 循环派发(Tk mainloop 本身泵 NSApp runloop), 线程安全且无需额外权限。
 """
-from AppKit import NSStatusBar, NSStatusItem, NSMenu, NSMenuItem  # noqa: F401
-from Foundation import NSObject
+from AppKit import NSStatusBar, NSStatusItem, NSMenu, NSMenuItem, NSImage  # noqa: F401
+from Foundation import NSObject, NSData
 
 
 class MacTray:
     """用法: tray = MacTray("🌐 校园网", on_show, on_quit); 退出前 tray.stop()。"""
 
-    def __init__(self, title, on_show, on_quit):
+    def __init__(self, title, on_show, on_quit, image_png=None):
         self._on_show = on_show
         self._on_quit = on_quit
         self._refs = []  # 持引用防 pyobjc 对象被 GC
@@ -39,6 +39,15 @@ class MacTray:
         self._bar = NSStatusBar.systemStatusBar()
         self._item = self._bar.statusItemWithLength_(96.0)
         self._item.setTitle_(title)
+        if image_png:
+            data = NSData.dataWithBytes_length_(image_png, len(image_png))
+            image = NSImage.alloc().initWithData_(data)
+            image.setSize_((18.0, 18.0))
+            image.setTemplate_(False)
+            self._item.button().setImage_(image)
+            self._item.setTitle_("")
+            self._item.setLength_(24.0)
+            self._refs.append(image)
 
         menu = NSMenu.alloc().init()
         mi_show = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(

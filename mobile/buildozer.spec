@@ -2,6 +2,7 @@
 
 # (str) Title of your application
 title = 个人网络助手
+icon.filename = assets/network-desk.png
 
 # (str) Package name
 package.name = campusnetmanager

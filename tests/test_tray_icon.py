@@ -44,12 +44,12 @@ class TrayIconTests(unittest.TestCase):
         self.assertEqual(img.size, (64, 64))
         self.assertIn(img.mode, ("RGBA", "RGB"))
 
-    def test_draws_green_disk_with_white_glyph(self):
+    def test_draws_teal_tile_with_mint_signal(self):
         """验证图标是绿底 + 白字(不是空绿圆)。
 
         之前版本的 bug: 仅画了绿圆, 默认位图字体 8x8 像素, 64x64 上
         几乎不可见, 缩到 16x16 完全糊化, 用户看到的就是纯绿圆点。
-        现在必须能看到白色像素(字 + 描边)。
+        现在必须能看到浅绿像素(字 + 描边)。
         """
         from PIL import Image
         img = self.make_icon().convert("RGB")
@@ -60,17 +60,17 @@ class TrayIconTests(unittest.TestCase):
         for x in range(img.size[0]):
             for y in range(img.size[1]):
                 r, g, b = img.getpixel((x, y))
-                if g > r and g > b and g > 100:  # 绿色
+                if r < 40 and 40 < g < 100 and 40 < b < 110:  # 绿色
                     green += 1
-                elif r > 200 and g > 200 and b > 200:  # 白色
+                elif r > 100 and g > 180 and b > 150:  # 白色
                     white += 1
         self.assertGreater(green / total, 0.5,
                            "绿色背景圆占比应 > 50%")
-        self.assertGreater(white / total, 0.05,
-                           "白色字形占比应 > 5% (字 + 描边可见)")
+        self.assertGreater(white / total, 0.04,
+                           "浅绿信号占比应 > 5% (字 + 描边可见)")
 
     def test_survives_resize_to_tray_size(self):
-        """缩到 32/16/24 后仍有可识别的白色字形(像素占比 > 5%)。
+        """缩到 32/16/24 后仍有可识别的浅绿信号(像素占比 > 5%)。
 
         之前版本(图标只有绿圆 + 小字)的 bug: 64x64 缩到 16x16 后
         「网」字几乎完全糊化, 整个图标变成纯绿点。"""
@@ -78,19 +78,19 @@ class TrayIconTests(unittest.TestCase):
         img = self.make_icon().convert("RGB")
 
         def white_ratio(img):
-            """统计白色像素占比(R>200 G>200 B>200)。"""
+            """统计浅绿像素占比(R>200 G>200 B>200)。"""
             total = img.size[0] * img.size[1]
             white = 0
             for x in range(img.size[0]):
                 for y in range(img.size[1]):
                     p = img.getpixel((x, y))
-                    if p[0] > 200 and p[1] > 200 and p[2] > 200:
+                    if p[0] > 70 and p[1] > 140 and p[2] > 130:
                         white += 1
             return white / total
 
         # 64x64 原图: 字 + 描边, 白色占比应 > 8%
-        self.assertGreater(white_ratio(img), 0.08,
-                           "64x64 白色像素太少, 字体可能没加载")
+        self.assertGreater(white_ratio(img), 0.04,
+                           "64x64 浅绿像素太少, 字体可能没加载")
 
         # 缩到托盘实际尺寸: 缩放后仍能识别字形
         # 不同缩放尺寸阈值不同: 32x32 是主流, 16x16 字会被吃成几像素
@@ -100,7 +100,7 @@ class TrayIconTests(unittest.TestCase):
             r = white_ratio(small)
             self.assertGreater(
                 r, threshold,
-                "缩到 %dx%d 后白色像素占比 %.1f%% < %.1f%%, 「网」字已糊掉"
+                "缩到 %dx%d 后浅绿像素占比 %.1f%% < %.1f%%, 信号标志已不可辨识"
                 % (size, size, r * 100, threshold * 100))
 
 

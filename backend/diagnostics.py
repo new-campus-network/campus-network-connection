@@ -136,6 +136,16 @@ def details(params, cancelled):
         results.append(('Wi-Fi 信号（系统百分比）','system','normal',radio['signal_percent'],'%'))
     else:
         results.append(('Wi-Fi 信号与频段（系统未提供时待确认）','system','normal' if radio.get('signal') else 'unknown',None,None))
+    from backend.netprobe import sample, TARGETS
+    import concurrent.futures
+    def family_probe(family):
+        return ('IPv'+str(family)+' HTTPS 系统路径（失败时不推断全网故障）','probe',
+                'normal' if sample(*TARGETS[0],family=family) else 'unknown',None,None)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results.extend(pool.map(family_probe,[4,6]))
+    if connection.get('vpn') and not cancelled():
+        physical=sample(*TARGETS[0],physical=True)
+        results.append(('HTTPS 物理路径对照','probe','normal' if physical else 'unknown',None,None))
     dns = dns_probe()
     results.append(('系统 DNS 解析', 'probe', dns['result'], dns.get('milliseconds'), 'ms' if 'milliseconds' in dns else None))
     results.append(('DNS IPv4 地址记录', 'probe', 'normal' if dns.get('ipv4') else 'unknown', None, None))

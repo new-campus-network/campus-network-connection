@@ -9,26 +9,28 @@ from backend.service import NetworkService
 
 class StateTests(unittest.TestCase):
     def test_scene_and_history_survive_restart_without_reusing_revision(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / 'state.db'
-            store = Store(path)
-            service = NetworkService(store=store)
-            self.assertEqual(service.scene, 'unselected')
-            service.route('PUT', '/v1/scene', {'scene': 'home', 'expectedRevision': service.revision})
-            store.set_many({'history_enabled': True})
-            with service.condition:
-                task = service.create_task('diagnose')
-                service.transition(task, 'succeeded')
-            previous_revision = service.revision
-            store.close()
-            store = Store(path)
-            self.addCleanup(store.close)
-            service = NetworkService(store=store)
-            self.assertEqual(service.scene, 'home')
-            self.assertGreater(service.revision, previous_revision)
-            self.assertEqual(store.history('home')[0]['taskId'], task['taskId'])
-            service.route('POST', '/v1/history/clear', {})
-            self.assertFalse(store.history())
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        folder = temporary.name
+        path = Path(folder) / 'state.db'
+        store = Store(path)
+        service = NetworkService(store=store)
+        self.assertEqual(service.scene, 'unselected')
+        service.route('PUT', '/v1/scene', {'scene': 'home', 'expectedRevision': service.revision})
+        store.set_many({'history_enabled': True})
+        with service.condition:
+            task = service.create_task('diagnose')
+            service.transition(task, 'succeeded')
+        previous_revision = service.revision
+        store.close()
+        store = Store(path)
+        self.addCleanup(store.close)
+        service = NetworkService(store=store)
+        self.assertEqual(service.scene, 'home')
+        self.assertGreater(service.revision, previous_revision)
+        self.assertEqual(store.history('home')[0]['taskId'], task['taskId'])
+        service.route('POST', '/v1/history/clear', {})
+        self.assertFalse(store.history())
 
     def test_profile_secret_not_in_sql_or_export_and_rebinding_invalidates_validation(self):
         store = Store()

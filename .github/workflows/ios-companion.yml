@@ -11,6 +11,10 @@ on:
       - 'tests/test_ikev2_profile.py'
       - '.github/workflows/ios-companion.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   build-ios-simulator:
     name: Build iOS simulator app (unsigned)

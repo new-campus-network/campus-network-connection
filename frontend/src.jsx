@@ -4,7 +4,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { activeTask, guardStates, observations, taskNames, taskStates, useDesktopNetwork } from './desktop.jsx';
 import {
   Activity, ArrowRight, Check, ChevronRight, CircleHelp, Clock3, Globe2, GraduationCap,
-  House, LayoutDashboard, LockKeyhole, Radio, RotateCcw, ScanLine, ShieldCheck, Wifi,
+  House, LayoutDashboard, LockKeyhole, RotateCcw, ScanLine, ShieldCheck, Wifi,
   Gauge, MessageCircle, Settings, Share2,
 } from 'lucide-react';
 import './style.css';
@@ -124,7 +124,7 @@ function App({ desktop }) {
   const title = scene ? pages.find(([id]) => id === page)?.[1] : '选择网络场景';
   return <div className="shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-icon"><Radio size={22}/></span><div>个人网络助手<small>NETWORK DESK</small></div></div>
+      <div className="brand"><img className="brand-mark" src="/network-desk.svg" width="40" height="40" alt="个人网络助手图标"/><div>个人网络助手<small>NETWORK DESK</small></div></div>
       {scene && <>
       <div className="nav-caption">工作区</div>
       <nav aria-label="工作区">
@@ -152,7 +152,8 @@ function App({ desktop }) {
       <div className="content">
         {desktop && live.error && <div className="callout" role="alert">
           <div><strong>本机操作失败</strong><p>{live.error}</p></div>
-          {!live.status && <button disabled={live.busy} onClick={live.retry}>重试连接</button>}
+          <button disabled={live.busy} onClick={live.retry}>刷新状态</button>
+          <button disabled={live.busy} onClick={live.restart}>重启本机服务</button>
         </div>}
         {!scene ? <section className="panel">
           <h1>{desktop && !live.status ? '正在连接本机服务' : '选择网络场景'}</h1>

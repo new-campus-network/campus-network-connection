@@ -100,7 +100,7 @@ class Engine:
             'mode': 'rule', 'log-level': 'warning', 'ipv6': True,
             'proxies': nodes,
             'proxy-groups': [{'name': '节点选择', 'type': 'select', 'proxies': [p['name'] for p in nodes] or ['DIRECT']}],
-            'rules': ['MATCH,节点选择'], 'tun': {'enable': False},
+            'rules': ['IP-CIDR,127.0.0.0/8,DIRECT','IP-CIDR,10.0.0.0/8,DIRECT','IP-CIDR,172.16.0.0/12,DIRECT','IP-CIDR,192.168.0.0/16,DIRECT','IP-CIDR,169.254.0.0/16,DIRECT','IP-CIDR6,fc00::/7,DIRECT','IP-CIDR6,fe80::/10,DIRECT','MATCH,节点选择'], 'tun': {'enable': False},
         }
         self.config_file.write_text(json.dumps(config, ensure_ascii=False))
         os.chmod(self.config_file, 0o600)

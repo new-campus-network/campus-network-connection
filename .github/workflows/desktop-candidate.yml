@@ -9,6 +9,10 @@ on:
       - '**/*.md'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -60,7 +64,7 @@ jobs:
   build-candidate:
     name: Build and launch smoke (${{ matrix.target }})
     needs: detect-candidate-changes
-    if: needs.detect-candidate-changes.outputs.build-candidate == 'true'
+    if: needs.detect-candidate-changes.outputs.build-candidate == 'true' && (github.repository == 'CampusNetTools/campus-net-manager' || github.event_name == 'workflow_dispatch')
     strategy:
       fail-fast: false
       matrix:
@@ -130,7 +134,7 @@ jobs:
           Write-Output "public_release_sha256_verified=true"
 
       - name: Windows x64 VM UI acceptance (public Release EXE)
-        if: matrix.target == 'windows'
+        if: matrix.target == 'windows' && github.repository == 'CampusNetTools/campus-net-manager'
         shell: pwsh
         run: |
           ./scripts/windows_vm_ui_acceptance.ps1 `

@@ -10,8 +10,8 @@ def run(mode):
         from backend.speed_tasks import measure
         result = measure(payload)
     elif mode == 'internet':
-        from core import auth
-        result = auth.check_internet()
+        from backend.netprobe import online
+        result = online()
     elif mode == 'portal_discovery':
         from core import portal
         result = portal.discover_auth_servers(payload['urls'])

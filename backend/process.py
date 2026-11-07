@@ -11,12 +11,19 @@ from core import common
 
 
 def terminate(process):
+    job=getattr(process, '_network_job', None)
+    if job:
+        job.close()
+        process._network_job=None
     if process.poll() is not None:
         return
-    if common.IS_WINDOWS:
-        subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
-                       capture_output=True, timeout=5, creationflags=common._NO_WINDOW)
-    else:
+    if common.IS_WINDOWS and not job:
+        try:
+            subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
+                           capture_output=True, timeout=1, creationflags=common._NO_WINDOW)
+        except (OSError, subprocess.TimeoutExpired):
+            process.kill()
+    elif not common.IS_WINDOWS:
         try:
             os.killpg(process.pid, signal.SIGTERM)
         except ProcessLookupError:
@@ -38,6 +45,12 @@ def run_worker(mode, params, cancelled, timeout):
     kwargs = {'creationflags': common._NO_WINDOW} if common.IS_WINDOWS else {'start_new_session': True}
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                **kwargs)
+    if common.IS_WINDOWS:
+        try:
+            from backend.windows_job import ProcessJob
+            process._network_job=ProcessJob(process)
+        except OSError:
+            process._network_job=None
     payload = json.dumps(params).encode()
     deadline = time.monotonic() + timeout
     try:

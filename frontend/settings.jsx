@@ -171,6 +171,9 @@ export function HistoryPanel({ scene }) {
   return <section className="panel">
     <h2>已保存的场景记录</h2>
     <p>在设置中启用历史后，记录会在重启后保留。</p>
+    {data?.weekly && <div><h3>最近7天汇总</h3>
+      <p>{data.weekly.taskCount} 次检查 · {data.weekly.lossEvents} 次外网失败事件 · {data.weekly.recoveryEvents} 次恢复 · {data.weekly.monitoringGaps} 段监测空档</p>
+      <p>完整观测的断网时长：{data.weekly.measuredOutageSeconds} 秒；{data.weekly.unmeasuredIntervals} 段无法计时。</p><p>{data.weekly.notice}</p></div>}
     {data?.comparisons?.map((comparison, index) => <div key={index}><h3>相同条件前后对照</h3>
       <p>{Object.values(comparison.conditions).join(' · ')}</p>
       <table><thead><tr><th>指标</th><th>上次</th><th>本次</th><th>变化</th></tr></thead><tbody>

@@ -31,5 +31,27 @@ def report(service):
                                 'delta': round(item['measurement'] - before['measurement'], 3), 'unit': item['unit']})
         comparisons.append({'conditions': dict(zip(('node', 'path', 'location', 'budget_bytes', 'protocol'), identity)),
                             'taskIds': [previous['taskId'], latest['taskId']], 'changes': changes})
-    return dict(safe, comparisons=comparisons, generatedAt=timestamp(), scene=service.scene,
+    return dict(safe, comparisons=comparisons, weekly=weekly_summary(tasks,events), generatedAt=timestamp(), scene=service.scene,
                 notice='对照仅限记录的条件一致；未记录的环境变化仍可能影响结果。')
+
+
+def weekly_summary(tasks,events):
+    from datetime import datetime,timedelta,timezone
+    since=datetime.now(timezone.utc)-timedelta(days=7)
+    rows=[row for row in events if datetime.fromisoformat(row['createdAt'])>=since]
+    counts=defaultdict(int)
+    for row in rows:counts[row['category']]+=1
+    started=None;gap=False;duration=0;intervals=0;unmeasured=0
+    for row in reversed(rows):
+        if row['category']=='network_lost':started=datetime.fromisoformat(row['createdAt']);gap=False
+        elif row['category']=='monitoring_gap' and started:gap=True
+        elif row['category']=='network_recovered' and started:
+            if gap:unmeasured+=1
+            else:
+                duration+=max(0,(datetime.fromisoformat(row['createdAt'])-started).total_seconds());intervals+=1
+            started=None
+    return {'days':7,'taskCount':sum(datetime.fromisoformat(row['createdAt'])>=since for row in tasks),
+            'lossEvents':counts['network_lost'],'recoveryEvents':counts['network_recovered'],
+            'monitoringGaps':counts['monitoring_gap'],'measuredOutageSeconds':round(duration),
+            'completeIntervals':intervals,'unmeasuredIntervals':unmeasured+bool(started),
+            'notice':'休眠/监测空档不计为断网时长；缺少起止观测的事件不补算时长。'}

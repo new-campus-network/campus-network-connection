@@ -44,8 +44,8 @@ def configuration(request):
             'external-controller': '127.0.0.1:'+str(request['controller']), 'secret':request['secret'],
             'mode':'rule','log-level':'silent','ipv6':True,'proxies':nodes,
             'proxy-groups':[{'name':'节点选择','type':'select','proxies':[n['name'] for n in nodes] or ['DIRECT']}],
-            'rules':['MATCH,节点选择'],
-            'dns':{'enable':True,'listen':'127.0.0.1:0','enhanced-mode':'fake-ip',
+            'rules':['IP-CIDR,127.0.0.0/8,DIRECT','IP-CIDR,10.0.0.0/8,DIRECT','IP-CIDR,172.16.0.0/12,DIRECT','IP-CIDR,192.168.0.0/16,DIRECT','IP-CIDR,169.254.0.0/16,DIRECT','IP-CIDR6,fc00::/7,DIRECT','IP-CIDR6,fe80::/10,DIRECT','MATCH,节点选择'],
+            'dns':{'enable':True,'listen':'127.0.0.1:0','enhanced-mode':'redir-host',
                    'nameserver':['https://1.1.1.1/dns-query','https://dns.alidns.com/dns-query']},
             'tun':{'enable':True,'stack':'mixed','auto-route':True,'strict-route':True,
                    'auto-detect-interface':True,'dns-hijack':['any:53']}}

@@ -28,64 +28,29 @@ except Exception:
 
 class TrayMixin:
     def _make_tray_icon(self):
-        """生成系统托盘图标, 64x64 缩到 16x16~32x32 后仍清晰。
+        """Approved dark-teal/mint Radio mark, antialiased for small trays.
 
-        Windows 托盘实际渲染尺寸仅 16~24px, 64x64 图缩放后:
-        - 绿色实心圆缩放后仍能保留 (粗形状)
-        - 「网」字如用 PIL 默认位图字体 (极小) 则糊化消失
-
-        现在改用 truetype 字体大字号 (>=32px) + 描边强化; truetype
-        不可用时降级到几何网状图形 (放射线+节点), 不依赖字体。
+        Radio geometry derives from Lucide (ISC; assets/brand/LICENSE-Lucide.txt).
+        Draw the vector geometry at 4x size; no font or Tk is required.
         """
-        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        # 绿色实心圆 (校园网主题色 #4cc38a)
-        d.ellipse([3, 3, 61, 61], fill="#4cc38a")
-        cx, cy = 32, 32
-
-        # 优先 truetype 大字号中文 (Win 系统字体目录 + Linux 常见字体)
-        font = None
-        candidates = [
-            (r"C:\Windows\Fonts\msyh.ttc", 0),       # 微软雅黑
-            (r"C:\Windows\Fonts\msyh.ttc", 1),       # 微软雅黑 粗
-            (r"C:\Windows\Fonts\msyhbd.ttc", 0),     # 微软雅黑 Bold
-            (r"C:\Windows\Fonts\simhei.ttf", 0),     # 黑体
-            (r"C:\Windows\Fonts\simsun.ttc", 0),     # 宋体
-            ("/System/Library/Fonts/PingFang.ttc", 0),   # macOS 苹方
-            ("/System/Library/Fonts/STHeiti Medium.ttc", 0),  # macOS 黑体
-            ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),  # Linux 文泉驿
-        ]
-        for path, idx in candidates:
-            try:
-                font = ImageFont.truetype(path, 36, index=idx)
-                break
-            except Exception:
-                continue
-
-        if font is not None:
-            # 居中绘制「网」字: PIL 的 d.text() 锚点 (0,0) 对应字形 bbox[0],bbox[1]
-            # (含 bearing 溢出), 视觉中心 = (tx+bbox[0]+tw/2, ty+bbox[1]+th/2)。
-            # 令视觉中心 = (cx, cy) 解出 tx, ty。
-            text = "网"
-            bbox = d.textbbox((0, 0), text, font=font)
-            tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-            tx = cx - bbox[0] - tw // 2
-            ty = cy - bbox[1] - th // 2
-            # 4 向绿色描边 (与底色同色, 缩到 16x16 时描边会被部分吃掉,
-            # 但剩下的笔画仍然清晰, 不会糊成绿圆)
-            for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
-                d.text((tx + dx, ty + dy), text, font=font, fill="#4cc38a")
-            d.text((tx, ty), text, font=font, fill="#ffffff")
-        else:
-            # truetype 不可用: 几何网状 (4 根白色放射线 + 中心节点)
-            import math
-            for ang in (45, 135, 225, 315):
-                a = math.radians(ang)
-                x2 = cx + int(22 * math.cos(a))
-                y2 = cy + int(22 * math.sin(a))
-                d.line([(cx, cy), (x2, y2)], fill="#ffffff", width=3)
-            d.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill="#ffffff")
-        return img
+        scale = 256 / 80
+        image = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((0, 0, 255, 255), radius=22*scale, fill="#123e42")
+        center = 40*scale
+        width = round(2*44/24*scale)
+        for radius in (6*44/24*scale, 10*44/24*scale):
+            bounds = (center-radius, center-radius, center+radius, center+radius)
+            for start, end in ((-45, 45), (135, 225)):
+                draw.arc(bounds, start, end, fill="#9cf4df", width=width)
+                for angle in (start, end):
+                    import math
+                    x = center + radius*math.cos(math.radians(angle))
+                    y = center + radius*math.sin(math.radians(angle))
+                    draw.ellipse((x-width/2, y-width/2, x+width/2, y+width/2), fill="#9cf4df")
+        radius = 2*44/24*scale
+        draw.ellipse((center-radius, center-radius, center+radius, center+radius), outline="#9cf4df", width=width)
+        return image.resize((64, 64), Image.Resampling.LANCZOS)
 
     def _make_tray(self):
         """创建托盘。macOS 用 NSStatusItem(pyobjc, 主线程安全)——
@@ -95,8 +60,11 @@ class TrayMixin:
         if core.IS_MACOS:
             try:
                 from gui.tray_mac import MacTray
-                self._tray = MacTray("🌐 校园网管家",
-                                     self._show_from_tray, self._quit_from_tray)
+                import io
+                buffer = io.BytesIO()
+                self._make_tray_icon().save(buffer, format="PNG")
+                self._tray = MacTray("个人网络助手", self._show_from_tray, self._quit_from_tray,
+                                     image_png=buffer.getvalue())
                 return True
             except Exception as e:
                 try:

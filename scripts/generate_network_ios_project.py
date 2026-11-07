@@ -26,14 +26,18 @@ for path in sorted([*ROOT.glob('App/*.swift'),*ROOT.glob('Shared/*.swift'),*ROOT
 for name,kind in [('CampusNetCompanion.app','wrapper.application'),('CampusNetCompanionTests.xctest','wrapper.cfbundle')]:
     add(name,'PBXFileReference',explicitFileType=kind,path=name,sourceTree='BUILT_PRODUCTS_DIR',includeInIndex='0')
 add('products','PBXGroup',children=[ref('CampusNetCompanion.app'),ref('CampusNetCompanionTests.xctest')],name='Products',sourceTree='<group>')
-add('main','PBXGroup',children=files+[ref('products')],sourceTree='<group>')
+add('assets','PBXFileReference',lastKnownFileType='folder.assetcatalog',path='Resources/Assets.xcassets',sourceTree='<group>')
+add('assetsbuild','PBXBuildFile',fileRef=ref('assets'))
+add('notices','PBXFileReference',lastKnownFileType='text',path='Resources/ThirdPartyNotices.txt',sourceTree='<group>')
+add('noticesbuild','PBXBuildFile',fileRef=ref('notices'))
+add('main','PBXGroup',children=files+[ref('assets'),ref('notices'),ref('products')],sourceTree='<group>')
 for target,sources in [('app',source),('test',test)]:
     add(target+'sources','PBXSourcesBuildPhase',buildActionMask='2147483647',files=sources,runOnlyForDeploymentPostprocessing='0')
     add(target+'frameworks','PBXFrameworksBuildPhase',buildActionMask='2147483647',files=[],runOnlyForDeploymentPostprocessing='0')
-    add(target+'resources','PBXResourcesBuildPhase',buildActionMask='2147483647',files=[],runOnlyForDeploymentPostprocessing='0')
+    add(target+'resources','PBXResourcesBuildPhase',buildActionMask='2147483647',files=[ref('assetsbuild'),ref('noticesbuild')] if target=='app' else [],runOnlyForDeploymentPostprocessing='0')
 base={'SDKROOT':'iphoneos','IPHONEOS_DEPLOYMENT_TARGET':'17.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES',
       'CODE_SIGN_STYLE':'Automatic','TARGETED_DEVICE_FAMILY':'1,2','ENABLE_USER_SCRIPT_SANDBOXING':'YES'}
-app={'PRODUCT_NAME':'$(TARGET_NAME)','PRODUCT_BUNDLE_IDENTIFIER':'com.campusnettools.companion','INFOPLIST_FILE':'Resources/App-Info.plist',
+app={'ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon','PRODUCT_NAME':'$(TARGET_NAME)','PRODUCT_BUNDLE_IDENTIFIER':'com.campusnettools.companion','INFOPLIST_FILE':'Resources/App-Info.plist',
      'CODE_SIGN_ENTITLEMENTS':'Resources/App.entitlements','MARKETING_VERSION':'1.1.0','CURRENT_PROJECT_VERSION':'4',
      'LD_RUNPATH_SEARCH_PATHS':['$(inherited)','@executable_path/Frameworks']}
 tests={'PRODUCT_NAME':'$(TARGET_NAME)','PRODUCT_BUNDLE_IDENTIFIER':'com.campusnettools.companion.tests','GENERATE_INFOPLIST_FILE':'YES',

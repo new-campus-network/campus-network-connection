@@ -11,10 +11,15 @@ import time
 def alive(pid):
     if sys.platform=='win32':
         import ctypes
-        handle=ctypes.windll.kernel32.OpenProcess(0x100000,False,pid)
+        from ctypes import wintypes
+        kernel=ctypes.windll.kernel32
+        kernel.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD];kernel.OpenProcess.restype=wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes=[wintypes.HANDLE,wintypes.DWORD];kernel.WaitForSingleObject.restype=wintypes.DWORD
+        kernel.CloseHandle.argtypes=[wintypes.HANDLE]
+        handle=kernel.OpenProcess(0x100000,False,pid)
         if not handle:return False
-        try:return ctypes.windll.kernel32.WaitForSingleObject(handle,0)==258
-        finally:ctypes.windll.kernel32.CloseHandle(handle)
+        try:return kernel.WaitForSingleObject(handle,0)==258
+        finally:kernel.CloseHandle(handle)
     try:os.kill(pid,0);return True
     except ProcessLookupError:return False
 

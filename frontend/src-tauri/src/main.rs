@@ -7,10 +7,10 @@ use sha2::Sha256;
 use std::{
     io::{BufRead, BufReader},
     process::{Child, Command, Stdio},
-    sync::{Mutex, atomic::{AtomicBool, Ordering}},
+    sync::{Arc, RwLock, Mutex, atomic::{AtomicBool, Ordering}},
     time::{Duration, Instant},
 };
-use tauri::{Manager, State};
+use tauri::Manager;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 struct DesktopPreferences {
@@ -172,6 +172,48 @@ impl Drop for Sidecar {
     }
 }
 
+struct ManagedSidecar {
+    current: RwLock<Option<Arc<Sidecar>>>,
+    stopping: AtomicBool,
+}
+
+impl ManagedSidecar {
+    fn new() -> Self { Self { current: RwLock::new(None), stopping: AtomicBool::new(false) } }
+    fn get(&self) -> Result<Arc<Sidecar>, String> {
+        if self.stopping.load(Ordering::Relaxed) { return Err("本机服务正在退出".into()); }
+        if let Some(service) = self.current.read().map_err(|_| "服务状态不可读")?.as_ref() {
+            if service.child.lock().map_err(|_| "进程状态不可读")?.try_wait().map_err(|_| "进程状态不可读")?.is_none() {
+                return Ok(service.clone());
+            }
+        }
+        let mut current = self.current.write().map_err(|_| "服务状态不可写")?;
+        if let Some(service) = current.as_ref() {
+            if service.child.lock().map_err(|_| "进程状态不可读")?.try_wait().map_err(|_| "进程状态不可读")?.is_none() {
+                return Ok(service.clone());
+            }
+        }
+        let service = Arc::new(Sidecar::start().map_err(|_| "无法启动本机服务，请检查安装包完整性后重试")?);
+        *current = Some(service.clone());
+        Ok(service)
+    }
+    fn restart(&self) -> Result<Arc<Sidecar>, String> {
+        let mut current = self.current.write().map_err(|_| "服务状态不可写")?;
+        if let Some(service) = current.take() {
+            if let Ok(mut child) = service.child.lock() { stop_child(&mut child); }
+        }
+        drop(current);
+        self.get()
+    }
+    fn shutdown(&self) {
+        self.stopping.store(true, Ordering::Relaxed);
+        if let Ok(current) = self.current.read() {
+            if let Some(service) = current.as_ref() {
+                if let Ok(mut child) = service.child.lock() { stop_child(&mut child); }
+            }
+        }
+    }
+}
+
 #[tauri::command]
 async fn network(
     app: tauri::AppHandle,
@@ -181,7 +223,13 @@ async fn network(
 ) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         use reqwest::Method;
-        let service: State<Sidecar> = app.state();
+        let manager = app.state::<ManagedSidecar>();
+        if operation == "restart_backend" {
+            if !app.dialog().message("重启本机服务会取消当前任务并停止代理与共享。校园守护仅按已保存的授权和网络绑定恢复。").parent(&window).buttons(MessageDialogButtons::OkCancel).blocking_show() { return Ok(Value::Null); }
+            let service = manager.restart()?;
+            return service.request(Method::GET, "/v1/status", None);
+        }
+        let service = manager.get()?;
         match operation.as_str() {
             "open_release" => {
                 use tauri_plugin_opener::OpenerExt;
@@ -291,7 +339,7 @@ struct BundleSmoke(Option<std::path::PathBuf>);
 fn bundle_smoke_result(app: tauri::AppHandle, passed: bool) -> Result<(), String> {
     let smoke = app.state::<BundleSmoke>();
     let path = smoke.0.as_ref().ok_or("Bundle smoke test is disabled")?;
-    let service = app.state::<Sidecar>();
+    let service = app.state::<ManagedSidecar>().get()?;
     std::fs::write(
         path,
         format!("BUNDLE_SMOKE passed={passed} port={}", service.port),
@@ -347,15 +395,17 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let sidecar = Sidecar::start()?;
-            let settings = sidecar.request(reqwest::Method::GET, "/v1/settings", None)?;
+            let managed = ManagedSidecar::new();
+            let settings = managed.get().and_then(|sidecar| sidecar.request(reqwest::Method::GET, "/v1/settings", None))
+                .unwrap_or_else(|_| json!({"close_to_tray": true}));
             app.manage(DesktopPreferences { close_to_tray: AtomicBool::new(
                 settings["close_to_tray"].as_bool().unwrap_or(true)) });
-            app.manage(sidecar);
+            app.manage(managed);
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_secs(10));
-                let Some(service) = handle.try_state::<Sidecar>() else { break; };
+                let Some(managed) = handle.try_state::<ManagedSidecar>() else { break; };
+                let Ok(service) = managed.get() else { continue; };
                 if let Ok(value) = service.request(reqwest::Method::GET, "/v1/notifications", None) {
                     use tauri_plugin_notification::NotificationExt;
                     if let Some(items) = value["notifications"].as_array() {
@@ -401,11 +451,7 @@ fn main() {
         .expect("desktop startup")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
-                if let Some(service) = app.try_state::<Sidecar>() {
-                    if let Ok(mut child) = service.child.lock() {
-                        stop_child(&mut child);
-                    }
-                }
+                if let Some(service) = app.try_state::<ManagedSidecar>() { service.shutdown(); }
             }
         });
 }
@@ -414,6 +460,28 @@ fn main() {
 mod tests {
     use super::*;
     use reqwest::Method;
+
+    #[test]
+    #[ignore = "requires the backend Python environment"]
+    fn dead_sidecar_restarts_with_fresh_revision() {
+        let directory = std::env::temp_dir().join(format!("networkdesk-restart-{}", token()));
+        std::fs::create_dir_all(&directory).unwrap();
+        std::env::set_var("CNM_TEST_DATA_DIR", &directory);
+        let managed = ManagedSidecar::new();
+        let first = managed.get().unwrap();
+        let before = first.request(Method::GET, "/v1/status", None).unwrap();
+        let old_pid = {
+            let mut child = first.child.lock().unwrap();
+            let pid = child.id(); child.kill().unwrap(); child.wait().unwrap(); pid
+        };
+        let second = managed.get().unwrap();
+        assert_ne!(old_pid, second.child.lock().unwrap().id());
+        let after = second.request(Method::GET, "/v1/status", None).unwrap();
+        assert!(after["sceneRevision"].as_u64().unwrap() > before["sceneRevision"].as_u64().unwrap());
+        managed.shutdown();
+        std::env::remove_var("CNM_TEST_DATA_DIR");
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     #[ignore = "requires the backend Python environment"]

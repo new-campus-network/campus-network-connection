@@ -158,6 +158,7 @@ class Root(BoxLayout):
 class CampusNetMobile(App):
     def build(self):
         self.title = APP_TITLE
+        self.icon = os.path.join(_HERE, "assets", "network-desk.png")
         self.workspace = Root(self)
         self._guard_event = None
         self._guard_poll_event = None

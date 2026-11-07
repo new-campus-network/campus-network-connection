@@ -13,6 +13,8 @@ class WorkerCancellationTests(unittest.TestCase):
         original = subprocess.Popen
         children = []
         def sleeping_child(command, **kwargs):
+            if '-m' not in command or 'backend.worker' not in command:
+                return original(command, **kwargs)
             child = original([sys.executable, '-c', 'import time; time.sleep(30)'], **kwargs)
             children.append(child)
             return child

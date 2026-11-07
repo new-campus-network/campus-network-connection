@@ -16,6 +16,7 @@ svg { flex-shrink: 0; }
 .shell { min-height: 100vh; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
 .sidebar { background: #fcfdfd; border-right: 1px solid var(--line); padding: 27px 18px 20px; display: flex; flex-direction: column; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 5px; font-weight: 760; }
+.brand-mark { display: block; flex-shrink: 0; width: 40px; height: 40px; }
 .brand-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #123e42; color: #9cf4df; }
 .brand small, .eyebrow { display: block; color: var(--accent); font-size: 10px; font-weight: 750; letter-spacing: .15em; }
 .brand small { margin-top: 4px; }

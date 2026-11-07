@@ -66,7 +66,11 @@ export function useDesktopNetwork(enabled) {
     try {
       return await work();
     } catch (error) {
-      setError(String(error));
+      if (String(error).includes('STALE_SCENE')) {
+        setTask(null);
+        try { await refresh(); } catch { /* Preserve the original state-change error. */ }
+        setError('场景或本机服务已更新，请按当前状态重新选择操作。');
+      } else setError(String(error));
     } finally {
       setBusy(false);
     }
@@ -77,6 +81,10 @@ export function useDesktopNetwork(enabled) {
     blocked: !status || busy || activeTask(task),
     available: kind => capabilities.some(item => item.kind === kind && item.available),
     retry: () => run(refresh),
+    restart: () => run(async () => {
+      const result = await network('restart_backend');
+      if (result) { setTask(null); setStatus(result); await refresh(); }
+    }),
     selectScene: scene => run(async () => {
       const nextStatus = await network('scene', { scene, expectedRevision: status.sceneRevision });
       setTask(null);

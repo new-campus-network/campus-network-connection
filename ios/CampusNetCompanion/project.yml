@@ -9,13 +9,14 @@ targets:
   CampusNetCompanion:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources: [App, Shared, Resources/Assets.xcassets, Resources/ThirdPartyNotices.txt]
     scheme:
       testTargets:
         - CampusNetCompanionTests
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.campusnettools.companion
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: Resources/App-Info.plist
         CODE_SIGN_ENTITLEMENTS: Resources/App.entitlements
   CampusNetCompanionTests:

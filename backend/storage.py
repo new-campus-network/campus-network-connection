@@ -97,7 +97,7 @@ class Store:
             if scene:
                 query += ' WHERE scene=?'
                 args.append(scene)
-            query += ' ORDER BY created DESC LIMIT ?'
+            query += ' ORDER BY created DESC, rowid DESC LIMIT ?'
             args.append(limit)
             return [json.loads(row[0]) for row in self.db.execute(query, args)]
 
