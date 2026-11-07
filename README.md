@@ -1,4 +1,18 @@
-# 校园网连接管家 (CampusNetManager)
+# 个人网络助手 Network Desk
+
+新版面向个人校园网和家庭 Wi-Fi 用户，支持场景切换、检查修复、校园连接、互联网/内网测速、代理共享、报告及受控 Agent。NAS、远程控制不纳入新版，路由器专项暂缓。
+
+当前桌面开发候选为 **1.1.0**；Android候选为 **5.7.0**，iOS提供原生Xcode工程。最新跨平台构建受GitHub账户账单/限额影响，不能当成正式发布版本。
+
+- [需求 PRD v5](docs/产品需求文档-个人网络助手-PRD-v5.md) · [功能 v5](docs/个人网络助手-功能框架-v5.md) · [技术 v6](docs/个人网络助手-技术框架-v6.md)
+- [开发框架 v3](docs/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v3](docs/个人网络助手-开发实施与验收记录-v3.md)
+- [新版私有仓库](https://github.com/new-campus-network/campus-network-connection) · [开发草稿 PR](https://github.com/new-campus-network/campus-network-connection/pull/3)
+
+内网测速：另一台电脑先在“测速与质量”开启临时内网测速服务，将地址和配对码填入客户端。桌面可双向充当服务端/客户端，Android和iOS作为客户端；需要设备在可信局域网相互可达。测值为设备间传输能力，不代表宽带速度。
+
+下面保留旧版来源、下载与兼容功能说明；旧版功能不代表新版全部交付状态。
+
+# 旧版校园网连接管家 (CampusNetManager)
 
 [![Latest Release](https://img.shields.io/badge/Latest%20Release-v5.5.0-green)](https://github.com/CampusNetTools/campus-net-manager/releases/latest) [![PR Candidate](https://img.shields.io/badge/PR%20Candidate-v5.7.0-blue)](https://github.com/CampusNetTools/campus-net-manager/pull/1)
 
