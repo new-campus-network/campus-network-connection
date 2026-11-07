@@ -28,6 +28,7 @@ class Store:
             raise RuntimeError('This data was written by a newer app; downgrade refused')
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA foreign_keys=ON')
+        self.db.execute('PRAGMA secure_delete=ON')
         with self.db:
             self.db.executescript('''
                 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -126,6 +127,8 @@ class Store:
         with self.lock, self.db:
             self.db.execute('DELETE FROM tasks')
             self.db.execute('DELETE FROM events')
+        with self.lock:
+            self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
 
     def close(self):
         with self.lock:

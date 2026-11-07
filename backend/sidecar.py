@@ -7,6 +7,12 @@ if __name__ == "__main__":
         import socket
         print(json.dumps(sorted({(row[0], row[4][0]) for row in
                                  socket.getaddrinfo(sys.argv[2], 443, type=socket.SOCK_STREAM)})))
+    elif len(sys.argv) == 3 and sys.argv[1] == '--apply-update':
+        from backend.update_worker import run
+        run(sys.argv[2])
+    elif len(sys.argv) == 5 and sys.argv[1] == '--engine-worker':
+        from backend.engine_worker import run
+        run(*sys.argv[2:])
     elif len(sys.argv) == 3 and sys.argv[1] == '--repair-helper':
         from backend.repair_helper import run
         run(sys.argv[2])

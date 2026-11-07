@@ -16,6 +16,8 @@ function useResource(operation, refreshKey = '') {
 export function SettingsPanel() {
   const { data, setData, error, setError } = useResource('settings');
   const [key, setKey] = useState('');
+  const [checksum, setChecksum] = useState('');
+  const [stagedUpdate, setStagedUpdate] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   async function save(values) {
@@ -30,6 +32,23 @@ export function SettingsPanel() {
     <h2>设置与隐私</h2>
     <p>个人网络助手 1.1.0 候选 · 本机核心免注册。下载需拥有此私有仓库访问权限。</p>
     <button onClick={async () => { try { await network('open_release'); } catch (error) { setError(String(error)); } }}>查看 GitHub 版本与下载</button>
+    <details><summary>从私有 GitHub 下载包安装更新</summary>
+      <p>在上方版本页登录 GitHub，下载对应平台 ZIP 和 SHA-256 文件。先核对来源，再填写该文件中的64位哈希值并选择 ZIP。安装失败会恢复旧版。</p>
+      <label>ZIP 的 SHA-256<input value={checksum} onChange={event => setChecksum(event.target.value.trim())} maxLength={64}/></label>
+      <button disabled={busy || !/^[0-9a-fA-F]{64}$/.test(checksum)} onClick={async () => {
+        setBusy(true); setError('');
+        try { setStagedUpdate(await network('stage_update', { sha256: checksum })); }
+        catch (error) { setError(String(error)); }
+        finally { setBusy(false); }
+      }}>选择 ZIP 并校验</button>
+      {stagedUpdate && <><p>{stagedUpdate.current} → {stagedUpdate.version} · {stagedUpdate.message}</p>
+        <button disabled={busy} onClick={async () => {
+          setBusy(true);
+          try { const status = await network('status'); await network('confirm', { action: 'update_apply', target: 'local', params: {}, sceneRevision: status.sceneRevision }); }
+          catch (error) { setError(String(error)); }
+          finally { setBusy(false); }
+        }}>确认安装并重启</button></>}
+    </details>
     {data && <>
       <h3>DeepSeek 模型</h3>
       <p>云端助手接收本轮问题和经本地脱敏的检测证据。校园密码、模型密钥和订阅令牌由本机保护。</p>
@@ -42,6 +61,12 @@ export function SettingsPanel() {
         <button disabled={busy || !key}>安全保存密钥</button>
         <button type="button" disabled={busy || !data.model_key_configured} onClick={() => save({ model_key: '' })}>删除密钥</button>
       </form>
+      <button disabled={busy || !data.model_key_configured || !data.cloud_consent} onClick={async () => {
+        setBusy(true); setError('');
+        try { const result = await network('test_model'); setNotice(result.message); }
+        catch (error) { setError(String(error)); }
+        finally { setBusy(false); }
+      }}>测试模型连接（不上传检测记录）</button>
       <h3>记录与运行</h3>
       {[
         ['history_enabled', '记录检查历史与网络事件（默认保留 7 天）'],

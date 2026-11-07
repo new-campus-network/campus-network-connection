@@ -101,7 +101,7 @@ jobs:
             -RunPersistenceProbe
 
       - name: Download and verify the public Windows release EXE
-        if: matrix.target == 'windows'
+        if: matrix.target == 'windows' && github.repository == 'CampusNetTools/campus-net-manager'
         id: public-release
         shell: pwsh
         run: |

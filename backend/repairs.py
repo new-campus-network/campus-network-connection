@@ -135,7 +135,7 @@ def run(service, action, expected, cancelled=lambda:False):
         argv=[sys.executable,'--repair-helper',str(request)] if getattr(sys,'frozen',False) else [sys.executable,'-m','backend.repair_helper',str(request)]
         if common.IS_MACOS:
             shell='cd '+shlex.quote(str(Path(__file__).resolve().parents[1]))+' && '+shlex.join(argv) if not getattr(sys,'frozen',False) else shlex.join(argv)
-            process=subprocess.Popen(['/usr/bin/osascript','-e','do shell script '+json.dumps(shell)+' with administrator privileges'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            process=subprocess.Popen(['/usr/bin/osascript','-e','do shell script '+json.dumps(shell, ensure_ascii=False)+' with administrator privileges'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         else:
             quote=lambda value:"'"+value.replace("'","''")+"'"
             script='$p=Start-Process -FilePath '+quote(argv[0])+' -ArgumentList '+quote(subprocess.list2cmdline(argv[1:]))+' -Verb RunAs -Wait -PassThru;exit $p.ExitCode'

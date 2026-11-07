@@ -1193,6 +1193,34 @@
             "sceneRevision"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "update_apply"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -2502,6 +2530,25 @@
           "additionalProperties": false
         }
       ]
+    },
+    "UpdateStage": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false
     }
   }
 }

@@ -63,8 +63,11 @@ impl Sidecar {
             .no_proxy()
             .timeout(Duration::from_secs(115))
             .build()?;
+        command.stdin(Stdio::piped());
         let mut child = command
             .env("CNM_DESKTOP_EXE", std::env::current_exe()?)
+            .env("CNM_DESKTOP_PID", std::process::id().to_string())
+            .env("CNM_DESKTOP_VERSION", env!("CARGO_PKG_VERSION"))
             .env("CNM_SESSION_TOKEN", &bearer)
             .env("CNM_CONFIRMATION_KEY", &confirmation)
             .stdout(Stdio::piped())
@@ -147,7 +150,7 @@ impl Sidecar {
 
 fn stop_child(child: &mut Child) {
     // The frozen sidecar shuts down on stdin EOF, including if the desktop crashes.
-    if child.stdin.take().is_some() && !cfg!(debug_assertions) {
+    if child.stdin.take().is_some() {
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline {
             match child.try_wait() {
@@ -202,6 +205,14 @@ async fn network(
             "proxy" => service.request(Method::GET, "/v1/proxy", None),
             "status" => service.request(Method::GET, "/v1/status", None),
             "capabilities" => service.request(Method::GET, "/v1/capabilities", None),
+            "stage_update" => {
+                let hash = payload["sha256"].as_str().ok_or("INVALID_INPUT")?;
+                if let Some(file) = app.dialog().file().add_filter("Network Desk ZIP", &["zip"]).blocking_pick_file() {
+                    let path = file.into_path().map_err(|_| "无法读取所选文件")?;
+                    service.request(Method::POST, "/v1/update/stage", Some(json!({"path":path,"sha256":hash})))
+                } else { Ok(Value::Null) }
+            }
+            "test_model" => service.request(Method::POST, "/v1/model/test", Some(json!({}))),
             "settings" => service.request(Method::GET, "/v1/settings", None),
             "save_settings" => {
                 let result = service.request(Method::PUT, "/v1/settings", Some(payload))?;
@@ -248,6 +259,7 @@ async fn network(
                 }
             }
             "confirm" => {
+                let updating = payload["action"].as_str() == Some("update_apply");
                 let preview =
                     service.request(Method::POST, "/v1/actions/preview", Some(payload))?;
                 let id = preview["previewId"].as_str().ok_or("预览无效")?;
@@ -262,7 +274,9 @@ async fn network(
                 {
                     return Ok(Value::Null);
                 }
-                service.execute_confirmed(id)
+                let result = service.execute_confirmed(id)?;
+                if updating { app.exit(0); }
+                Ok(result)
             }
             _ => Err("INVALID_INPUT".into()),
         }
@@ -287,6 +301,14 @@ fn bundle_smoke_result(app: tauri::AppHandle, passed: bool) -> Result<(), String
     Ok(())
 }
 
+#[tauri::command]
+fn update_health_result(passed: bool) -> Result<(), String> {
+    if !passed { return Err("Health check failed".into()); }
+    let path = std::env::var_os("CNM_UPDATE_HEALTH").ok_or("No update health request")?;
+    let nonce = std::env::var("CNM_UPDATE_NONCE").map_err(|_| "No update nonce")?;
+    std::fs::write(path, nonce).map_err(|_| "Cannot write update health".into())
+}
+
 fn main() {
     let report = std::env::var_os("CNM_BUNDLE_SMOKE").map(std::path::PathBuf::from);
     let smoke = report.is_some();
@@ -299,6 +321,10 @@ fn main() {
         }))
         .manage(BundleSmoke(report))
         .on_page_load(move |webview, payload| {
+            if std::env::var_os("CNM_UPDATE_HEALTH").is_some() && payload.event() == tauri::webview::PageLoadEvent::Finished {
+                let _ = webview.eval(r#"window.__TAURI_INTERNALS__.invoke('network',{operation:'status',payload:{}})
+                    .then(value=>window.__TAURI_INTERNALS__.invoke('update_health_result',{passed:Number.isInteger(value.sceneRevision)}));"#);
+            }
             if smoke && payload.event() == tauri::webview::PageLoadEvent::Finished {
                 webview
                     .eval(
@@ -370,7 +396,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![network, bundle_smoke_result])
+        .invoke_handler(tauri::generate_handler![network, bundle_smoke_result, update_health_result])
         .build(tauri::generate_context!())
         .expect("desktop startup")
         .run(|app, event| {
@@ -403,13 +429,20 @@ from backend.campus import CampusGuard
 from unittest.mock import patch
 guard = CampusGuard({"auth_url":"https://campus.example","gateway":"192.0.2.1",
                      "username":"fixture","password":"fixture"})
-with patch.object(service,"load_guard",return_value=guard), \
+original_init = service.NetworkService.__init__
+def fixture_init(self, *args, **kwargs):
+    original_init(self, *args, **kwargs)
+    self.guard = guard
+    self.store.set_many({"legacy_migrated": True})
+MemoryStore = service.Store
+with patch.object(service,"Store",side_effect=lambda *args: MemoryStore()), \
+     patch.object(service.NetworkService,"__init__",fixture_init), \
      patch("core.netinfo.get_gateway", return_value="192.0.2.1"), \
      patch("core.auth.auth_reachable", return_value=True), \
      patch("core.auth.check_auth", side_effect=[False, True]), \
      patch("core.auth.try_login", return_value=True), \
      patch("core.auth.check_internet", return_value=True):
-    service.main()
+    service.main(watch_parent=True)
 "#,
         ]);
         let service = Sidecar::start_with(command).expect("fixture service ready");

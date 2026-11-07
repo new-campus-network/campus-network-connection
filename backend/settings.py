@@ -53,6 +53,11 @@ def save_profile(service, body):
 
 
 def routes(service, method, path, body):
+    if path == '/v1/model/test' and method == 'POST':
+        if not service.store.get('cloud_consent', False) or not service.store.get('model_key_configured', False):
+            raise ContractError(403, 'PERMISSION_REQUIRED')
+        from backend.deepseek import test_connection
+        return test_connection(service.secrets.get('model'))
     if path == '/v1/portal/candidates' and method == 'GET':
         return {'candidates': service.portal_candidates}
     if path == '/v1/profiles/import' and method == 'POST':

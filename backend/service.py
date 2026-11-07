@@ -40,6 +40,7 @@ class NetworkService:
         self.events = {}
         self.active = None
         self.observation = None
+        self.connection_info = {}
         self.guard = guard
         self.confirmation_key = confirmation_key
         self.previews = {}
@@ -64,7 +65,7 @@ class NetworkService:
                 "value": "已检测到默认网关" if gateway else None,
                 "reason": None if gateway else "NOT_OBSERVED",
             },
-            "ssid": {"value": None, "reason": "NOT_OBSERVED"},
+            "ssid": {"value": self.connection_info.get("ssid"), "reason": None if self.connection_info.get("ssid") else "NOT_OBSERVED"},
             "guard": (
                 "paused" if self.guard.result == "unknown" else "running"
             ) if self.guard_enabled() else "inactive",
@@ -126,13 +127,17 @@ class NetworkService:
             with self.condition:
                 if task["state"] in TERMINAL:
                     return
-                self.record(task, "默认网关", "system", "normal" if gateway else "unknown")
+                self.record(task, "默认网关已配置（不代表可达）", "system", "normal" if gateway else "unknown")
             online = internet_probe(lambda: task['state'] in TERMINAL)
             details = detail_probe(self.task_params.get(task['taskId'], {}),
                                    lambda: task['state'] in TERMINAL)
             with self.condition:
                 if task["state"] in TERMINAL:
                     return
+                if isinstance(details, dict):
+                    self.connection_info = details['connection']
+                    task['conditions'] = {'connection': self.connection_info}
+                    details = details['rows']
                 for target, source, observed, measurement, unit in details:
                     self.record(task, target, source, observed, measurement, unit)
                 result = "normal" if online else "abnormal"
@@ -316,6 +321,9 @@ class NetworkService:
                 self.transition(task, "succeeded" if result == "normal" else "partial")
 
     def route(self, method, path, body):
+        if path == '/v1/update/stage' and method == 'POST':
+            from backend.updates import stage
+            return 200, 'ExtensionResponse', stage(self, body)
         if path == '/v1/sharing/guides' and method == 'GET':
             return 200, 'ExtensionResponse', self.proxy.guides()
         if path == '/v1/campus/sessions' and method == 'GET':
@@ -362,6 +370,7 @@ class NetworkService:
                 self.revision += 1
                 self.store.set_many({'scene': self.scene, 'scene_revision': self.revision})
                 self.observation = None
+                self.connection_info = {}
                 self.resume_guard()
             return 200, "StatusResponse", self.status()
         if (method, path) == ("POST", "/v1/tasks"):
@@ -393,6 +402,8 @@ class NetworkService:
 class LocalHandler(Handler):
     def request_schema(self, method, path):
         return {
+            ('POST', '/v1/update/stage'): 'UpdateStage',
+            ('POST', '/v1/model/test'): 'Empty',
             ('PUT', '/v1/settings'): 'SettingsWrite',
             ('POST', '/v1/profiles'): 'ProfileWrite',
             ('POST', '/v1/profiles/select'): 'ProfileId',
@@ -507,4 +518,4 @@ def main(*, watch_parent=False):
 
 
 if __name__ == "__main__":
-    main()
+    main(watch_parent=True)

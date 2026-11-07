@@ -2,6 +2,7 @@
 
 import ipaddress
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from core import auth, common, netinfo
 def inspect_connection():
     mode, ssid = netinfo.get_connection_mode()
     interface = netinfo.get_physical_interface() if common.IS_MACOS else None
-    return {'mode': mode, 'ssid_available': bool(ssid), 'interface_available': bool(interface),
+    return {'mode': mode, 'ssid': ssid, 'interface': interface, 'ssid_available': bool(ssid), 'interface_available': bool(interface),
             'vpn': bool(netinfo.vpn_active())}
 
 
@@ -78,8 +79,46 @@ def target_probe(url):
         return {'result': 'abnormal', 'reason': 'TARGET_CONNECTION_FAILED'}
 
 
+def gateway_probe(gateway):
+    import ipaddress
+    ipaddress.ip_address(gateway)
+    argv=['ping','-n','2','-w','1000',gateway] if common.IS_WINDOWS else ['/sbin/ping','-n','-c','2','-W','1000',gateway]
+    try:
+        result=subprocess.run(argv,capture_output=True,timeout=4,
+                              **({'creationflags':common._NO_WINDOW} if common.IS_WINDOWS else {}))
+        return 'normal' if result.returncode==0 else 'unknown'
+    except (OSError,subprocess.TimeoutExpired):return 'unknown'
+
+
+def radio_info(interface):
+    if common.IS_WINDOWS:
+        data=netinfo._run_decode(['netsh','wlan','show','interfaces'],timeout=4)
+        signal=re.search(r'(?:Signal|信号)\s*:\s*(\d+)%',data,re.I)
+        channel=re.search(r'(?:Channel|频道|信道)\s*:\s*(\d+)',data,re.I)
+        return {'signal_percent':int(signal[1]) if signal else None, 'channel':int(channel[1]) if channel else None}
+    try:
+        result=subprocess.run(['/usr/sbin/system_profiler','SPAirPortDataType','-json'],capture_output=True,timeout=6)
+        data=json.loads(result.stdout)
+        def find(value):
+            if isinstance(value,dict):
+                if value.get('_name')==interface:
+                    current=value.get('spairport_current_network_information',{})
+                    return {'channel':current.get('spairport_network_channel'),'signal':current.get('spairport_signal_noise')}
+                for item in value.values():
+                    found=find(item)
+                    if found:return found
+            elif isinstance(value,list):
+                for item in value:
+                    found=find(item)
+                    if found:return found
+            return None
+        return find(data) or {}
+    except (OSError,ValueError,subprocess.TimeoutExpired):return {}
+
+
 def details(params, cancelled):
     results = []
+    connection = {}
     try:
         connection = inspect_connection()
         results.append(('接入方式 · ' + connection['mode'], 'system', 'normal' if connection['mode'] != 'none' else 'unknown', None, None))
@@ -87,7 +126,16 @@ def details(params, cancelled):
     except Exception:
         results.append(('接入信息读取', 'system', 'unknown', None, None))
     if cancelled():
-        return results
+        return {'rows': results, 'connection': connection}
+    gateway=netinfo.get_gateway()
+    if gateway:
+        results.append(('默认网关 ICMP（受过滤时无法确认）','probe',gateway_probe(gateway),None,None))
+    radio=radio_info(connection.get('interface')) if connection.get('mode')=='wifi' else {}
+    connection['radio']=radio
+    if radio.get('signal_percent') is not None:
+        results.append(('Wi-Fi 信号（系统百分比）','system','normal',radio['signal_percent'],'%'))
+    else:
+        results.append(('Wi-Fi 信号与频段（系统未提供时待确认）','system','normal' if radio.get('signal') else 'unknown',None,None))
     dns = dns_probe()
     results.append(('系统 DNS 解析', 'probe', dns['result'], dns.get('milliseconds'), 'ms' if 'milliseconds' in dns else None))
     results.append(('DNS IPv4 地址记录', 'probe', 'normal' if dns.get('ipv4') else 'unknown', None, None))
@@ -97,8 +145,8 @@ def details(params, cancelled):
     except UnboundLocalError:
         pass
     if cancelled():
-        return results
+        return {'rows': results, 'connection': connection}
     if params.get('website'):
         target = target_probe(params['website'])
         results.append(('指定网站 · ' + urlsplit(params['website']).hostname, 'probe', target['result'], target.get('milliseconds'), 'ms' if 'milliseconds' in target else None))
-    return results
+    return {'rows': results, 'connection': connection}

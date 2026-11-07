@@ -10,14 +10,15 @@ from backend.engine import Engine
 from backend import repairs
 from backend.campus import sign_confirmation
 from backend.storage import timestamp
-from contract.mock import ContractError, now
+from contract.mock import ContractError, now, TERMINAL
 from proxy_subscription import parse_subscription, fetch_subscription
 from shared_proxy import get_lan_ips
 from backend.sharing import InternetSharing
 
-ACTIONS = repairs.ACTIONS | {'speed_test', 'campus_logout', 'tun_start', 'operation_cancel', 'engine_install', 'engine_start', 'engine_stop', 'node_switch', 'subscription_import',
+ACTIONS = repairs.ACTIONS | {'update_apply', 'speed_test', 'campus_logout', 'tun_start', 'operation_cancel', 'engine_install', 'engine_start', 'engine_stop', 'node_switch', 'subscription_import',
            'sharing_start', 'sharing_stop', 'sharing_approve', 'sharing_revoke', 'sharing_rotate'}
 IMPACTS = {
+    'update_apply': '安装已经校验的更新包并退出当前应用。启动检查失败会恢复旧版，个人配置保留。',
     'speed_test': '按计划参数执行网络测速（上限200MB载荷、60秒），结果记录实际条件。',
     'campus_logout': '停止校园守护并下线当前出口的本人会话。共享同一出口的连接可能一起中断。',
     'tun_start': '请求系统管理员授权，开启本机 TUN 自动路由及 DNS 劫持。退出或服务失联将关闭；最长12小时需重启。与已有 VPN 可能冲突。',
@@ -89,6 +90,8 @@ class ProxyControl:
             snapshot(self.service)
         if self.operation and self.operation['state'] == 'running' and action != 'operation_cancel':
             raise ContractError(409, 'ACTION_CONFLICT')
+        if self.service.active is not None and self.service.active['state'] not in TERMINAL and action not in {'operation_cancel', 'engine_stop', 'sharing_stop', 'engine_install', 'subscription_import'}:
+            raise ContractError(409, 'ACTION_CONFLICT')
         if action not in ACTIONS:
             raise ContractError(400, 'INVALID_INPUT')
         if action in {'sharing_approve', 'sharing_revoke'}:
@@ -117,6 +120,11 @@ class ProxyControl:
                 body['confirmation'], sign_confirmation(self.service.confirmation_key, identifier)):
             raise ContractError(403, 'CONFIRMATION_REQUIRED')
         request, expiry, generation, bound = stored
+        if self.service.active is not None and self.service.active['state'] not in TERMINAL:
+            if request['action'] in {'engine_stop', 'sharing_stop'}:
+                self.service.cancel(self.service.active)
+            elif request['action'] not in {'operation_cancel', 'engine_install', 'subscription_import'}:
+                raise ContractError(409, 'ACTION_CONFLICT')
         self.service.check_revision(request['sceneRevision'])
         if expiry <= now():
             del self.previews[identifier]
@@ -163,6 +171,9 @@ class ProxyControl:
             self.service.store.event(self.service.scene, 'confirmed_action', {'action': action, 'outcome': outcome, 'at': timestamp()})
 
     def perform(self, action, params):
+        if action == 'update_apply':
+            from backend.updates import launch
+            return launch(self.service)
         if action == 'speed_test':
             return self.service.start_diagnosis('speed', params)
         if action == 'campus_logout':

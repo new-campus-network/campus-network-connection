@@ -105,8 +105,9 @@ class Engine:
         self.config_file.write_text(json.dumps(config, ensure_ascii=False))
         os.chmod(self.config_file, 0o600)
         kwargs = {'creationflags': common._NO_WINDOW} if common.IS_WINDOWS else {}
-        self.process = subprocess.Popen([str(self.binary), '-d', str(self.directory), '-f', str(self.config_file)],
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+        worker=[sys.executable, '--engine-worker'] if getattr(sys, 'frozen', False) else [sys.executable, '-m', 'backend.engine_worker']
+        self.process = subprocess.Popen(worker+[str(self.binary), str(self.directory), str(self.config_file)],
+                                        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
         deadline = time.monotonic() + 8
         try:
             while time.monotonic() < deadline and self.running:
@@ -139,7 +140,7 @@ class Engine:
         if common.IS_MACOS:
             # AppleScript receives a quoted command as data; user approval is OS-mediated.
             shell = shlex.join(command)
-            script = 'do shell script ' + json.dumps(shell) + ' with administrator privileges'
+            script = 'do shell script ' + json.dumps(shell, ensure_ascii=False) + ' with administrator privileges'
             self.process = subprocess.Popen(['/usr/bin/osascript', '-e', script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
             def psquote(value): return "'" + str(value).replace("'", "''") + "'"
@@ -180,7 +181,10 @@ class Engine:
                 self.request('PATCH', '/configs', {'tun': {'enable': False}})
             except OSError:
                 pass
-            self.process.terminate()
+            if self.process.stdin:
+                self.process.stdin.close()
+            elif not self.elevated:
+                self.process.terminate()
             try:
                 self.process.wait(timeout=3)
             except subprocess.TimeoutExpired:
@@ -188,6 +192,7 @@ class Engine:
                 self.process.wait(timeout=2)
         self.process = None
         self.elevated = False
+        self.directory.joinpath('tun-request.json').unlink(missing_ok=True)
         self.config_file.unlink(missing_ok=True)
 
     def request(self, method, path, body=None):

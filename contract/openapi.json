@@ -894,6 +894,74 @@
           }
         }
       }
+    },
+    "/v1/sharing/guides": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/model/test": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/update/stage": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/UpdateStage"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "security": [

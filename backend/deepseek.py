@@ -2,7 +2,7 @@
 
 import json
 import ssl
-from urllib.error import URLError
+from urllib.error import URLError, HTTPError
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 import certifi
@@ -122,3 +122,18 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
                "abnormal": "最近一次外网检测异常。"}
     return {"text": "模型暂不可用。" + summary[status["connection"]], "source": "local",
             "evidenceIds": sorted(evidence_ids), "taskIds": sorted(turn.task_ids), "proposals": turn.proposals}
+
+
+def test_connection(key):
+    request = Request('https://api.deepseek.com/models', headers={'Authorization':'Bearer '+key})
+    tls = HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where()))
+    try:
+        with build_opener(NoRedirect(), tls).open(request, timeout=8) as response:
+            data = json.loads(response.read(65536))
+            supported = any(row.get('id') == 'deepseek-flash' for row in data.get('data', []))
+            return {'connected': True, 'modelAvailable': supported,
+                    'message': '连接成功。' if supported else '凭据有效，但服务未列出配置的模型，请检查模型可用性。'}
+    except HTTPError as error:
+        return {'connected':False, 'modelAvailable':False, 'message':'服务拒绝凭据或访问权限。' if error.code in {401,403} else '模型服务暂不可用。'}
+    except (URLError, TimeoutError, ValueError):
+        return {'connected':False,'modelAvailable':False,'message':'连接失败，请检查网络后重试。'}
