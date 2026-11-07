@@ -10,7 +10,7 @@ import {
 import './style.css';
 import { AgentChat, FeatureSections, TaskEvidence } from './workspace.jsx';
 import { SettingsPanel, ProfilesPanel, HistoryPanel, CampusSessions } from './settings.jsx';
-import { ProxyPanel } from './proxy.jsx';
+import { ProxyPanel, ProxySummary } from './proxy.jsx';
 import { DiagnosisOptions, SpeedOptions, RepairPanel } from './diagnosis.jsx';
 
 const terminal = new Set(['issue', 'clear', 'cancelled']);
@@ -147,7 +147,7 @@ function App({ desktop }) {
     <main>
       <header className="topbar">
         <div className="breadcrumb">工作区 <ChevronRight size={14}/> <strong>{title}</strong></div>
-        <span className="preview"><span/> {desktop ? '桌面联调' : '界面预览'}</span>
+        <span className="preview"><span/> {desktop ? '本机运行' : '界面预览'}</span>
       </header>
       <div className="content">
         {desktop && live.error && <div className="callout" role="alert">
@@ -155,8 +155,8 @@ function App({ desktop }) {
           {!live.status && <button disabled={live.busy} onClick={live.retry}>重试连接</button>}
         </div>}
         {!scene ? <section className="panel">
-          <h1>{desktop ? '正在连接本机服务' : '选择网络场景'}</h1>
-          {!desktop && <p>请先在侧栏选择家庭网络或校园网络。之后可随时切换。</p>}
+          <h1>{desktop && !live.status ? '正在连接本机服务' : '选择网络场景'}</h1>
+          {(!desktop || live.status) && <p>请先在侧栏选择家庭网络或校园网络。之后可随时切换。</p>}
         </section> : <>
         <div className="page-head">
           <div><div className="eyebrow"><span/> {campus ? 'CAMPUS NETWORK' : 'HOME NETWORK'}</div>
@@ -190,7 +190,7 @@ function App({ desktop }) {
             <Status icon={Globe2} title="互联网访问" value={desktop ? observations[live.status.connection] : internetStatus} detail={desktop ? '外网连通探针' : 'DNS 与外网连通性'}/>
             {campus ? <Status icon={ShieldCheck} title="校园守护" value={desktop ? guard : "未启用"} detail="认证后按需开启"/> : <Status icon={Activity} title="最近检查" value={desktop ? taskStates[diagnosis?.state] ?? '暂无记录' : sceneHistory.length ? resultLabel(sceneHistory[0]) : '暂无记录'} detail="当前家庭场景"/>}
           </div>
-          <div className="callout"><Share2 size={20}/><div><strong>代理状态</strong><p>等待接入本机代理状态。</p></div><button onClick={() => setPage('proxy')}>查看代理与共享 <ChevronRight size={16}/></button></div>
+          {desktop ? <ProxySummary onOpen={() => setPage('proxy')}/> : <div className="callout"><Share2 size={20}/><p>界面预览，代理状态未检测。</p><button onClick={() => setPage('proxy')}>查看代理与共享</button></div>}
           <div className="callout"><CircleHelp size={20}/><div><strong>{campus ? '需要查看校园网认证？' : '第一次排查网络问题？'}</strong><p>{campus ? '校园连接集中展示档案、门户认证和守护状态。' : '从快速检查开始，结果会告诉你可以先尝试哪一步。'}</p></div><button onClick={() => setPage(campus ? 'campus' : 'diagnosis')}>{campus ? '校园连接' : '检查与修复'} <ChevronRight size={16}/></button></div>
         </>}
 

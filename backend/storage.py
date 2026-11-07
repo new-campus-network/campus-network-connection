@@ -10,6 +10,9 @@ from datetime import datetime, timezone, timedelta
 
 
 def user_directory():
+    isolated = os.environ.get('CNM_TEST_DATA_DIR')
+    if isolated and Path(isolated).is_absolute():
+        return Path(isolated)
     if sys.platform == 'darwin':
         return Path.home() / 'Library/Application Support/NetworkDesk'
     return Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'NetworkDesk'

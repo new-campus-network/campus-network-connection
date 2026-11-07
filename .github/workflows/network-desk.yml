@@ -57,6 +57,9 @@ jobs:
         if: runner.os == 'macOS'
         run: PYTHON_BIN=python bash scripts/build_network_desk_macos.sh
       - name: Build Windows download
+        env:
+          NETWORK_DESK_WINDOWS_PFX: ${{ secrets.NETWORK_DESK_WINDOWS_PFX }}
+          NETWORK_DESK_WINDOWS_PFX_PASSWORD: ${{ secrets.NETWORK_DESK_WINDOWS_PFX_PASSWORD }}
         if: runner.os == 'Windows'
         run: ./scripts/build_network_desk_windows.ps1
       - name: Launch the downloaded build and check IPC and exit

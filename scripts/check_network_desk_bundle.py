@@ -27,6 +27,7 @@ def main(archive):
             env.pop(name, None)
         report = Path(folder) / "bundle-smoke.txt"
         env["CNM_BUNDLE_SMOKE"] = str(report)
+        env["CNM_TEST_DATA_DIR"] = str(Path(folder) / "user-data")
         subprocess.run([executable], cwd=folder, env=env, timeout=90, check=True)
         result = report.read_text(encoding="utf-8") if report.exists() else ""
         match = re.fullmatch(r"BUNDLE_SMOKE passed=true port=(\d+)", result)

@@ -69,3 +69,17 @@ export function ProxyPanel({ sceneRevision }) {
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
   </section>;
 }
+
+export function ProxySummary({ onOpen }) {
+  const [snapshot, setSnapshot] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let current = true;
+    const read = () => network('proxy').then(value => { if (current) setSnapshot(value); }).catch(error => { if (current) setError(String(error)); });
+    read(); const timer = setInterval(read, 10000);
+    return () => { current = false; clearInterval(timer); };
+  }, []);
+  return <div className="callout"><div><strong>代理与共享状态</strong>
+    <p>{snapshot ? `${snapshot.engine.running ? snapshot.engine.scope + '运行中' : '本机代理未运行'} · ${snapshot.sharing.running ? '共享已开启' : '共享未开启'}` : error || '正在读取本机状态…'}</p>
+  </div><button onClick={onOpen}>查看代理与共享</button></div>;
+}

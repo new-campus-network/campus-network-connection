@@ -14,8 +14,20 @@ npm --prefix frontend run tauri -- build --no-bundle -- --locked
 $stage = New-Item -ItemType Directory -Force dist/network-desk/windows
 Copy-Item frontend/src-tauri/target/release/network-desk.exe (Join-Path $stage NetworkDesk.exe)
 Copy-Item build/network-desk-windows/network-sidecar.exe $stage
-$certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Network Desk' `
-    -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddYears(3)
+$pfxPath = $null
+if ($env:NETWORK_DESK_WINDOWS_PFX -and $env:NETWORK_DESK_WINDOWS_PFX_PASSWORD) {
+    $pfxPath = Join-Path ([System.IO.Path]::GetTempPath()) ('networkdesk-' + [guid]::NewGuid().ToString() + '.p12')
+    [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:NETWORK_DESK_WINDOWS_PFX))
+    $password = ConvertTo-SecureString $env:NETWORK_DESK_WINDOWS_PFX_PASSWORD -AsPlainText -Force
+    $certificate = Import-PfxCertificate -FilePath $pfxPath -Password $password -CertStoreLocation 'Cert:\CurrentUser\My'
+    $expected = (Get-Content frontend/src-tauri/signing/windows-cert.sha256 -Raw).Trim()
+    $actual = $certificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256).ToLowerInvariant()
+    if ($actual -ne $expected) { throw 'Project signing certificate identity mismatch' }
+} else {
+    $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Network Desk Candidate' `
+        -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddYears(1)
+    Write-Warning 'Temporary candidate signer: stable project PFX was not supplied.'
+}
 try {
     foreach ($file in Get-ChildItem -LiteralPath $stage -Filter '*.exe') {
         $signature = Set-AuthenticodeSignature -FilePath $file.FullName -Certificate $certificate -HashAlgorithm SHA256
@@ -26,6 +38,7 @@ try {
     }
 } finally {
     Remove-Item "Cert:\CurrentUser\My\$($certificate.Thumbprint)"
+    if ($pfxPath) { Remove-Item -LiteralPath $pfxPath }
 }
 $version = (Get-Content frontend/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -replace '\.0\.0$', ''
 $archive = "dist/network-desk/NetworkDesk-Windows-x64-v$version.zip"

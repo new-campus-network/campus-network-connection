@@ -481,7 +481,10 @@ def main(*, watch_parent=False):
         server.service = NetworkService(guard, key.encode() if len(key) >= 32 else None, store)
         from backend.migration import migrate
         try:
-            migrate(server.service)
+            if os.environ.get('CNM_TEST_DATA_DIR'):
+                store.set_many({'legacy_migrated': True})
+            else:
+                migrate(server.service)
         except (OSError, RuntimeError, ValueError):
             server.service.notices.push('migration', '旧档案导入未完成，原数据已保留。可在设置中重新建立档案。')
         if store.get('active_profile'):
