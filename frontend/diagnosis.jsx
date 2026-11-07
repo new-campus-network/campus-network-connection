@@ -25,6 +25,9 @@ export function DiagnosisOptions({ campus, live }) {
 
 export function SpeedOptions({ live }) {
   const [server, setServer] = useState('https://speed.cloudflare.com');
+  const [mode, setMode] = useState('internet');
+  const [lanServer, setLanServer] = useState('');
+  const [code, setCode] = useState('');
   const [path, setPath] = useState('current');
   const [budget, setBudget] = useState(2000000);
   const [location, setLocation] = useState('');
@@ -33,13 +36,25 @@ export function SpeedOptions({ live }) {
     <h2>测速条件与对照</h2>
     <form onSubmit={event => {
       event.preventDefault();
-      if (consent) live.start('speed', { server, path, budget_bytes: budget, location });
+      if (consent) {
+        live.start('speed', { network:mode, server:mode==='lan'?lanServer:server, path:mode==='lan'?'current':path, budget_bytes: budget, location, ...(mode==='lan'?{pairing_code:code}:{}) });
+        setCode('');
+      }
     }}>
+      <label>测速范围<select value={mode} onChange={event=>{setMode(event.target.value);setConsent(false);}}>
+        <option value="internet">互联网速度</option><option value="lan">内网速度（设备之间）</option>
+      </select></label>
+      {mode==='lan' ? <>
+        <label>对端测速地址<input type="url" required value={lanServer} onChange={event=>setLanServer(event.target.value)} placeholder="http://192.168.1.20:端口" maxLength={2048}/></label>
+        <label>临时配对码<input required type="password" autoComplete="off" value={code} onChange={event=>setCode(event.target.value)} maxLength={128}/></label>
+        <p>另一台电脑先打开本软件的内网测速服务，再填入其地址与配对码。使用当前局域网路径，不经过应用代理；若系统 VPN 接管局域网，请先检查路由。HTTP 配对仅适用于可信局域网。</p>
+      </> : <>
       <label>测速节点<input type="url" required value={server} onChange={event => setServer(event.target.value)} maxLength={2048}/></label>
       <p>默认使用 Cloudflare 自动路由节点。也可填写你获准使用的兼容 /__down 和 /__up 协议的公开节点。</p>
       <label>测试路径<select value={path} onChange={event => setPath(event.target.value)}>
         <option value="current">当前系统路径</option><option value="physical">物理网卡直连（macOS）</option><option value="proxy">本机代理端口（需要先启动代理）</option>
       </select></label>
+      </>}
       <label>流量预算<select value={budget} onChange={event => setBudget(Number(event.target.value))}>
         {[2000000, 15000000, 60000000, 190000000].map(bytes => <option key={bytes} value={bytes}>{bytes / 1000000} MB</option>)}
       </select></label>
@@ -49,7 +64,33 @@ export function SpeedOptions({ live }) {
         同意本次测速流量，最长运行 60 秒，可随时取消</label></p>
       <button disabled={live.blocked || !consent}>按以上条件测速</button>
     </form>
-    <p>丢包使用固定目标 1.1.1.1 的 10 个 ICMP 样本；ICMP 走系统路由，不通过 HTTP 代理；网络不允许 ICMP 时请结合其他证据判断。负载延迟采用 TCP/TLS 计时。</p>
+    {mode==='lan' ? <p>内网结果包含下载、上传、HTTP往返延迟、抖动和负载延迟。它不代表宽带速度；不测 ICMP 丢包。建议使用 15 MB 或更大预算对照房间与网线差异。路由器开启客户端隔离时，设备可能无法互通。</p> : <p>丢包使用固定目标 1.1.1.1 的 10 个 ICMP 样本；ICMP 走系统路由，不通过 HTTP 代理；网络不允许 ICMP 时请结合其他证据判断。负载延迟采用 TCP/TLS 计时。</p>}
+    <LanSpeedServer sceneRevision={live.status?.sceneRevision}/>
+  </section>;
+}
+
+function LanSpeedServer({ sceneRevision }) {
+  const [state,setState]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let current=true;
+    const refresh=()=>network('proxy').then(value=>{if(current)setState(value.lan_speed);}).catch(error=>{if(current)setError(String(error));});
+    refresh();const timer=setInterval(refresh,3000);
+    return ()=>{current=false;clearInterval(timer);};
+  },[sceneRevision]);
+  async function change(action) {
+    setBusy(true);setError('');
+    try { const result=await network('confirm',{action,target:'local',params:{},sceneRevision});
+      if(result)setState((await network('proxy')).lan_speed);
+    } catch(error){setError(String(error));} finally{setBusy(false);}
+  }
+  return <section aria-label="内网测速服务"><h3>让另一台设备测试到这台电脑</h3>
+    <p>仅开放临时测速端口，不共享文件。30 分钟自动关闭；退出应用立即关闭。系统防火墙可能需要你允许可信局域网入站连接。</p>
+    {state?.running ? <><p>测速地址：<code>{state.url}</code></p><p>临时配对码：<code>{state.pairing_code}</code></p>
+      <button disabled={busy} onClick={()=>change('lan_server_stop')}>关闭内网测速服务</button></>
+      : <button disabled={busy||!sceneRevision} onClick={()=>change('lan_server_start')}>在本机开启内网测速服务</button>}
+    {error&&<p role="status">{error}</p>}
   </section>;
 }
 

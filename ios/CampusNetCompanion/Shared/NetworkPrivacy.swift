@@ -6,7 +6,7 @@ enum NetworkPrivacy {
         var text = value
         for secret in secrets where !secret.isEmpty { text = text.replacingOccurrences(of: secret, with: "[凭据]") }
         for pattern in [
-            #"(?i)(password|passwd|token|secret|api.?key|密码|密钥)\s*[=:：]\s*\S+"#,
+            #"(?i)(password|passwd|token|secret|api.?key|pairing_code|配对码|密码|密钥)\s*[=:：]\s*\S+"#,
             #"https?://\S+|sk-[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9_]+"#,
             #"\b(?:\d{1,3}\.){3}\d{1,3}\b"#,
             #"(?i)\b(?:[a-f0-9]{2}[:-]){5}[a-f0-9]{2}\b"#

@@ -10,11 +10,12 @@ def report(service):
     # Apply the same upload/export boundary to all free-form labels, including room names.
     safe = redact_value({'tasks': tasks, 'events': events})
     groups = defaultdict(list)
+    condition_keys=('network','node_ref','node','path','location','budget_bytes','protocol')
     for task in safe['tasks']:
         if task['kind'] != 'speed' or task['state'] not in {'succeeded', 'partial'}:
             continue
         conditions = task.get('conditions', {})
-        identity = tuple(str(conditions.get(key, '未知')) for key in ('node', 'path', 'location', 'budget_bytes', 'protocol'))
+        identity = tuple(str(conditions.get(key, '未知')) for key in condition_keys)
         groups[identity].append(task)
     comparisons = []
     for identity, rows in groups.items():
@@ -28,7 +29,7 @@ def report(service):
             if isinstance(item.get('measurement'), (int, float)) and isinstance(before.get('measurement'), (int, float)) and item['unit'] == before['unit']:
                 changes.append({'label': item['targetLabel'], 'before': before['measurement'], 'after': item['measurement'],
                                 'delta': round(item['measurement'] - before['measurement'], 3), 'unit': item['unit']})
-        comparisons.append({'conditions': dict(zip(('node', 'path', 'location', 'budget_bytes', 'protocol'), identity)),
+        comparisons.append({'conditions': dict(zip(condition_keys, identity)),
                             'taskIds': [previous['taskId'], latest['taskId']], 'changes': changes})
     return dict(safe, comparisons=comparisons, weekly=weekly_summary(tasks,events), generatedAt=timestamp(), scene=service.scene,
                 notice='对照仅限记录的条件一致；未记录的环境变化仍可能影响结果。')

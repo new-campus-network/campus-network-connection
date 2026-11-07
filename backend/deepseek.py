@@ -70,7 +70,7 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
     status = turn.call("read_status", {})
     evidence_ids = set()
     safe_prompt=redact(prompt)
-    known=[key or '']
+    known=[key or '',service.proxy.lan_server.code or '']
     if service.guard:known.append(service.guard.profile.get('password',''))
     for value in known:
         if len(value)>=4:safe_prompt=safe_prompt.replace(value,'[REDACTED]')

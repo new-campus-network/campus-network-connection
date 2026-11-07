@@ -73,3 +73,13 @@ def answer(question, records, key=None, consent=False):
     latest = records[-1] if records else None
     return '本地助手：'+ ('当前没有检测证据，请先运行网络检查。' if latest is None else
             '最近观测：'+json.dumps(latest,ensure_ascii=False)+'。先确认接入方式；单个目标失败不能判定全网故障。校园场景可检查官方认证页，家庭场景可移动位置后对照测速。')
+
+
+def lan_speed(cancelled, server, code):
+    try:
+        from lan_speed import measure
+    except ImportError:
+        from backend.lan_speed import measure
+    result=measure({'server':server,'pairing_code':code,'budget_bytes':2_000_000},cancelled)
+    result.update(kind='lan_speed',at=time.time())
+    return result

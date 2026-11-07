@@ -15,9 +15,11 @@ from proxy_subscription import parse_subscription, fetch_subscription
 from shared_proxy import get_lan_ips
 from backend.sharing import InternetSharing
 
-ACTIONS = repairs.ACTIONS | {'subscription_refresh', 'sharing_check', 'update_apply', 'speed_test', 'campus_logout', 'tun_start', 'operation_cancel', 'engine_install', 'engine_start', 'engine_stop', 'node_switch', 'subscription_import',
+ACTIONS = repairs.ACTIONS | {'lan_server_start','lan_server_stop','subscription_refresh', 'sharing_check', 'update_apply', 'speed_test', 'campus_logout', 'tun_start', 'operation_cancel', 'engine_install', 'engine_start', 'engine_stop', 'node_switch', 'subscription_import',
            'sharing_start', 'sharing_stop', 'sharing_approve', 'sharing_revoke', 'sharing_rotate'}
 IMPACTS = {
+    'lan_server_start':'在当前局域网地址开放临时内网测速端口，30分钟后关闭。使用随机配对码，仅接收/发送测速字节，不提供文件和管理接口。HTTP配对码仅应在可信局域网使用。',
+    'lan_server_stop':'关闭内网测速服务及其现有连接，配对码立即失效。',
     'subscription_refresh': '从受保护的原订阅地址更新；校验和保存成功前保留旧节点。',
     'sharing_check': '用同一共享实现执行回环客户端鉴权与HTTPS出口检查，不改变外部设备授权。',
     'update_apply': '安装已经校验的更新包并退出当前应用。启动检查失败会恢复旧版，个人配置保留。',
@@ -42,6 +44,8 @@ class ProxyControl:
     def __init__(self, service, engine=None):
         self.service = service
         self.engine = engine or Engine()
+        from backend.lan_speed import LocalServer
+        self.lan_server = LocalServer()
         self.sharing = None
         self.pending = set()
         self.previews = {}
@@ -51,13 +55,14 @@ class ProxyControl:
         self.cancel_event = threading.Event()
 
     def close(self):
+        self.lan_server.stop()
         self.cancel_event.set()
         if self.sharing:
             self.sharing.stop()
         self.engine.stop()
 
     def snapshot(self):
-        return {'operation': self.operation, 'engine': self.engine.snapshot(),
+        return {'lan_speed':self.lan_server.snapshot(), 'operation': self.operation, 'engine': self.engine.snapshot(),
                 'subscription': self.service.store.get('subscription_summary', {'nodes': [], 'rejected': 0}),
                 'sharing': {'running': bool(self.sharing and self.sharing.running),
                             'port': self.sharing.port if self.sharing else None,
@@ -177,6 +182,16 @@ class ProxyControl:
         return value.get('nodes',[]) if isinstance(value,dict) else value
 
     def perform(self, action, params):
+        if action == 'lan_server_start':
+            from backend.lan_speed import lan_address
+            hosts=[]
+            for host in get_lan_ips():
+                try:hosts.append(lan_address(host))
+                except ValueError:pass
+            if not hosts:raise ContractError(409,'UNSUPPORTED_CAPABILITY')
+            return self.lan_server.start(hosts[0])
+        if action == 'lan_server_stop':
+            self.lan_server.stop();return {'stopped':True}
         if action == 'update_apply':
             from backend.updates import launch
             return launch(self.service)

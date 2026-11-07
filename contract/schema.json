@@ -338,6 +338,19 @@
                 "location": {
                   "type": "string",
                   "maxLength": 80
+                },
+                "network": {
+                  "type": "string",
+                  "enum": [
+                    "internet",
+                    "lan"
+                  ]
+                },
+                "pairing_code": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$"
                 }
               },
               "additionalProperties": false
@@ -1062,6 +1075,19 @@
                 "location": {
                   "type": "string",
                   "maxLength": 80
+                },
+                "network": {
+                  "type": "string",
+                  "enum": [
+                    "internet",
+                    "lan"
+                  ]
+                },
+                "pairing_code": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$"
                 }
               },
               "additionalProperties": false
@@ -1280,6 +1306,62 @@
           "properties": {
             "action": {
               "const": "subscription_refresh"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "lan_server_start"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "lan_server_stop"
             },
             "target": {
               "const": "local"
@@ -2475,6 +2557,19 @@
                 "location": {
                   "type": "string",
                   "maxLength": 80
+                },
+                "network": {
+                  "type": "string",
+                  "enum": [
+                    "internet",
+                    "lan"
+                  ]
+                },
+                "pairing_code": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$"
                 }
               },
               "additionalProperties": false

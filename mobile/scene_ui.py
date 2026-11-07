@@ -73,11 +73,13 @@ def attach(root, app, font):
         cancel=app.network_cancel
         scene=app.scene
         app.network_busy=True
-        root.log('计划：'+('检查两个独立 HTTPS 目标 → 汇总观测' if kind=='diagnose' else '下载/上传测速 → 记录条件（载荷约1.2MB，预算2MB）'))
+        lan_params=(lan_url.text.strip(),lan_code.text.strip()) if kind=='lan_speed' else None
+        if lan_params:lan_code.text=''
+        root.log('计划：'+('检查两个独立 HTTPS 目标 → 汇总观测' if kind=='diagnose' else '内网配对 → 下载/上传/延迟；预算2MB，可取消' if kind=='lan_speed' else '下载/上传测速 → 记录条件（载荷约1.2MB，预算2MB）'))
         def work():
             try:
                 import network_tasks
-                result=getattr(network_tasks,kind)(cancel.is_set)
+                result=network_tasks.lan_speed(cancel.is_set,*lan_params) if lan_params else getattr(network_tasks,kind)(cancel.is_set)
                 def done(_dt):
                     if cancel.is_set() or app.scene!=scene:
                         root.log('任务已取消，结果未归入当前场景。'); return
@@ -94,6 +96,14 @@ def attach(root, app, font):
         button=Button(text=title,font_name=font)
         button.bind(on_release=lambda _button, cb=callback:cb());controls.add_widget(button)
     root.add_widget(controls,index=1)
+    lan_row=BoxLayout(size_hint_y=None,height=48,spacing=4)
+    lan_url=TextInput(hint_text='内网测速地址 http://192.168.x.x:端口',multiline=False,font_name=font)
+    lan_code=TextInput(hint_text='配对码',password=True,multiline=False,font_name=font)
+    lan_button=Button(text='内网测速2MB',font_name=font)
+    lan_button.bind(on_release=lambda *_:run('lan_speed'))
+    for item in (lan_url,lan_code,lan_button):lan_row.add_widget(item)
+    root.add_widget(lan_row,index=1)
+    root.add_widget(Label(text='电脑端先开启内网测速服务；可信局域网使用，HTTP往返延迟不代表ICMP丢包。',font_name=font,size_hint_y=None,height=42),index=1)
     question=TextInput(hint_text='向本地/云端网络助手提问',multiline=False,size_hint_y=None,height=42,font_name=font)
     root.add_widget(question,index=1)
     actions=BoxLayout(size_hint_y=None,height=44)

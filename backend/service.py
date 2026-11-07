@@ -32,6 +32,8 @@ class NetworkService:
     def __init__(self, guard=None, confirmation_key=None, store=None):
         self.store = store or Store()
         self.secrets = Secrets(self.store)
+        self.comparison_key = self.store.get('comparison_key') or secrets.token_hex(32)
+        self.store.set_many({'comparison_key':self.comparison_key})
         self.scene = self.store.get('scene', 'unselected' if store is not None else 'home')
         self.revision = self.store.get('scene_revision', 0) + 1
         self.store.set_many({'scene_revision': self.revision})
@@ -175,8 +177,10 @@ class NetworkService:
                     ('packet_loss_pct', 'ICMP 丢包率（10样本，目标1.1.1.1）', '%'),
                 ):
                     value = measurements.get(key)
-                    self.record(task, label, "probe", "normal" if value is not None else 'unknown', value, unit)
+                    self.record(task, ("延迟（内网HTTP往返）" if key == "latency_ms" else "传输负载期间延迟（内网HTTP）" if key == "loaded_latency_ms" else "内网丢包（未执行ICMP）" if key == "packet_loss_pct" else label) if measurements.get("conditions",{}).get("network") == "lan" else label, "probe", "normal" if value is not None else 'unknown', value, unit)
                 task['conditions'] = measurements.get('conditions', {})
+                identity = str(self.task_params.get(task['taskId'],{}).get('server','https://speed.cloudflare.com'))
+                task['conditions']['node_ref'] = hmac.new(bytes.fromhex(self.comparison_key),identity.encode(),'sha256').hexdigest()[:20]
                 self.transition(task, "succeeded")
         except Exception:
             with self.condition:
@@ -185,6 +189,7 @@ class NetworkService:
                     self.transition(task, "failed")
         finally:
             with self.condition:
+                self.task_params.get(task["taskId"],{}).pop("pairing_code",None)
                 self.active = None
                 self.condition.notify_all()
 
@@ -228,7 +233,12 @@ class NetworkService:
             if not self.proxy.sharing or not self.proxy.sharing.running:
                 raise ContractError(409, 'UNSUPPORTED_CAPABILITY')
             params={'upstream':self.proxy.sharing.upstream_proxy}
-        if kind == 'speed' and (params or {}).get('path') == 'proxy':
+        if kind == 'speed' and (params or {}).get('network') == 'lan':
+            from backend.lan_speed import endpoint
+            endpoint(params.get('server',''))
+            if params.get('path','current') != 'current' or not params.get('pairing_code'):
+                raise ContractError(400,'INVALID_INPUT')
+        if kind == 'speed' and (params or {}).get('network') != 'lan' and (params or {}).get('path') == 'proxy':
             if not self.proxy.engine.running or not self.proxy.engine.port:
                 raise ContractError(409,'UNSUPPORTED_CAPABILITY')
             params=dict(params,proxy_url='http://127.0.0.1:'+str(self.proxy.engine.port))

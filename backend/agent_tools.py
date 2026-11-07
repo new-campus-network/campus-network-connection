@@ -61,7 +61,7 @@ class AgentTurn:
                 if name == 'read_proxy':
                     snapshot = service.proxy.snapshot()
                     result = {'engine': snapshot['engine'], 'nodeCount': len(snapshot['subscription']['nodes']),
-                              'sharingRunning': snapshot['sharing']['running'], 'clientCount': len(snapshot['sharing']['allowed'])}
+                              'lanSpeedServerRunning': snapshot['lan_speed']['running'], 'sharingRunning': snapshot['sharing']['running'], 'clientCount': len(snapshot['sharing']['allowed'])}
                 elif name == 'read_history':
                     from backend.reports import report
                     data = report(service)

@@ -11,6 +11,9 @@ from backend.diagnostics import public_target
 
 
 def measure(params):
+    if params.get("network") == "lan":
+        from backend.lan_speed import measure as measure_lan
+        return measure_lan(params)
     budget = params.get('budget_bytes', 2_000_000)
     server = params.get('server', 'https://speed.cloudflare.com')
     parsed, addresses = public_target(server)

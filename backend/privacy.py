@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 def redact(text):
     text = re.sub(r'(?im)^(authorization|cookie|set-cookie)\s*:.*$', '[REDACTED HEADER]', str(text))
     text = re.sub(r'(?i)\b(?:sk-[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9_]{8,})\b', '[REDACTED]', str(text))
-    text = re.sub(r'(?i)(password|passwd|upass|token|secret|api[_ -]?key|username|user_account|账号|学号|密码|密钥)\s*[=:：]\s*[^\s,;，；]+',
+    text = re.sub(r'(?i)(password|passwd|upass|token|secret|api[_ -]?key|pairing_code|配对码|username|user_account|账号|学号|密码|密钥)\s*[=:：]\s*[^\s,;，；]+',
                   lambda match: match[1] + '=[REDACTED]', text)
     text = re.sub(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', '[IP]', text)
     text = re.sub(r'(?i)\b(?:[a-f0-9]{2}[:-]){5}[a-f0-9]{2}\b', '[MAC]', text)
@@ -32,7 +32,7 @@ def redact_value(value):
     if isinstance(value, dict):
         result={}
         for key,item in value.items():
-            sensitive=bool(re.search(r'(?i)password|secret|token|api.?key|username|ssid|gateway|auth_url',key))
+            sensitive=bool(re.search(r'(?i)password|secret|token|api.?key|pairing_code|username|ssid|gateway|auth_url',key))
             if sensitive and isinstance(item,str):result[key]='[REDACTED]'
             elif sensitive and isinstance(item,dict) and set(item)=={'value','reason'}:
                 result[key]={'value':'[REDACTED]' if isinstance(item['value'],str) else item['value'], 'reason':item['reason']}

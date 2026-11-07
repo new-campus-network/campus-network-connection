@@ -156,6 +156,45 @@ final class BoundedTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendab
             catch { message = "任务未完成：网络、目标或系统能力受限，请重试。" }
         }
     }
+    func startLAN(scene: String, address: String, code: String, label: String) {
+        guard !running else {return}
+        guard let base=try? LANEndpoint.validate(address), !code.isEmpty, code.count<=128 else {
+            message="请填写另一台设备的局域网 IPv4 地址、端口和临时配对码。";return
+        }
+        running=true;plan="内网配对 → 6次HTTP往返延迟 → 下载1.3MB/上传0.6MB；预算2MB，可取消"
+        operation=Task {
+            defer {running=false}
+            do {
+                let started=Date()
+                func request(_ path:String,limit:Int) async throws -> (Int,TimeInterval,Data) {
+                    try Task.checkCancellation()
+                    guard Date().timeIntervalSince(started)<55, let url=URL(string:path,relativeTo:base)?.absoluteURL else {throw URLError(.timedOut)}
+                    var request=URLRequest(url:url)
+                    request.setValue("Bearer "+code,forHTTPHeaderField:"Authorization")
+                    return try await BoundedTransfer().request(request,limit:limit)
+                }
+                let health=try await request("/health",limit:1024)
+                guard let object=try JSONSerialization.jsonObject(with:health.2) as? [String:String], object["protocol"]=="networkdesk-lan-v1" else {throw URLError(.badServerResponse)}
+                var latencies:[Double]=[]
+                for _ in 0..<6 {let sample=try await request("/__down?bytes=0",limit:0);latencies.append(sample.1*1000)}
+                let down=try await request("/__down?bytes=1300000",limit:1_300_000)
+                guard down.0==1_300_000 else {throw URLError(.badServerResponse)}
+                try Task.checkCancellation()
+                guard Date().timeIntervalSince(started)<55 else {throw URLError(.timedOut)}
+                var upload=URLRequest(url:URL(string:"/__up",relativeTo:base)!.absoluteURL)
+                upload.httpMethod="POST";upload.httpBody=Data(repeating:0xA7,count:600_000)
+                upload.setValue("Bearer "+code,forHTTPHeaderField:"Authorization")
+                upload.setValue("application/octet-stream",forHTTPHeaderField:"Content-Type")
+                let up=try await BoundedTransfer().request(upload,limit:1024)
+                guard let object=try JSONSerialization.jsonObject(with:up.2) as? [String:Int],object["received"]==600_000 else {throw URLError(.badServerResponse)}
+                try Task.checkCancellation()
+                let jitter=zip(latencies,latencies.dropFirst()).map{abs($0.0-$0.1)}.reduce(0,+)/5
+                let summary=String(format:"内网下载 %.2f Mbps / 上传 %.2f Mbps；HTTP往返延迟 %.2f ms / 抖动 %.2f ms；载荷 %d 字节；%@；对端 %@。不代表互联网速度，不测ICMP丢包。",Double(down.0)*8/1e6/max(down.1,0.001),4.8/max(up.1,0.001),latencies.sorted()[3],jitter,down.0+600_000+health.0+up.0,label,address)
+                records.insert(NetworkRecord(scene:scene,kind:"lan_speed",summary:summary),at:0)
+                records=Array(records.prefix(100));save();message=summary
+            } catch {message=Task.isCancelled ? "内网测速已取消。" : "内网测速未完成：检查配对码、局域网权限、防火墙或客户端隔离。"}
+        }
+    }
     func ask(_ question: String, scene: String, consent: Bool) {
         guard !running else { return }
         let evidence = records.filter{$0.scene==scene}.prefix(2).map{$0.summary}.joined(separator:"\n")
@@ -197,6 +236,9 @@ struct NetworkHome: View {
     @State private var question = ""
     @State private var location = ""
     @State private var speedConfirmation = false
+    @State private var lanConfirmation = false
+    @State private var lanAddress = ""
+    @State private var lanCode = ""
     var body: some View {
         NavigationStack { Form {
             Section("个人网络助手") {
@@ -215,6 +257,12 @@ struct NetworkHome: View {
                     if model.running { Button("取消当前任务",role:.destructive) { model.cancel() } }
                     Text(model.plan).font(.footnote)
                     Text(model.message).textSelection(.enabled)
+                }
+                Section("内网测速（设备之间）") {
+                    TextField("电脑端测速地址 http://192.168.x.x:端口",text:$lanAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("临时配对码",text:$lanCode)
+                    Text("另一台电脑先打开个人网络助手的内网测速服务。仅在可信局域网使用；设备需允许相互访问。这不测宽带速度。手机端作为测速客户端。")
+                    Button("内网测速（预算2MB）") {lanConfirmation=true}.disabled(model.running)
                 }
                 if scene=="campus" {
                     Section("校园认证") {
@@ -248,6 +296,10 @@ struct NetworkHome: View {
                 }
             }
         }.navigationTitle("个人网络助手")
+            .confirmationDialog("内网测速消耗约1.9MB载荷，只连接填写的局域网设备。",isPresented:$lanConfirmation) {
+                Button("开始内网测速") {model.startLAN(scene:scene,address:lanAddress,code:lanCode,label:location);lanCode=""}
+                Button("取消",role:.cancel) {}
+            }
             .confirmationDialog("测速将消耗约1.2MB载荷，预算2MB，最多60秒。",isPresented:$speedConfirmation) {
                 Button("开始测速") {model.start(scene:scene,speed:true,label:location)}
                 Button("取消",role:.cancel) {}

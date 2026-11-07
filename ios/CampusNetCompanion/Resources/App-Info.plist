@@ -16,6 +16,13 @@
 	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
 	<string>4</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于与你选择并配对的局域网电脑测量内网传输速度。</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
