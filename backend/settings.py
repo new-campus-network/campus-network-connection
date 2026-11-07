@@ -1,6 +1,5 @@
 """Validated settings and profile API backed by the user store."""
 
-import json
 import secrets
 from urllib.parse import urlsplit, urlunsplit
 

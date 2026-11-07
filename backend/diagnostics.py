@@ -9,7 +9,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-from core import auth, common, netinfo
+from core import common, netinfo
 
 
 def inspect_connection():

@@ -1,7 +1,6 @@
 """Tool dispatch for a trusted host handling one user turn."""
 
 from copy import deepcopy
-import json
 from backend.privacy import redact_value
 
 from contract.mock import ContractError, validate

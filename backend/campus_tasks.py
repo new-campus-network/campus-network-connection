@@ -3,7 +3,7 @@
 from backend import settings
 from backend.process import run_worker
 from contract.mock import TERMINAL
-from core import auth, netinfo, portal
+from core import netinfo
 
 
 def run(service, task):

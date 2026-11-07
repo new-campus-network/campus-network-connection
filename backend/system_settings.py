@@ -3,7 +3,6 @@
 import os
 from pathlib import Path
 import plistlib
-import subprocess
 import sys
 
 from contract.mock import ContractError

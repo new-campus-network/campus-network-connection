@@ -9,15 +9,15 @@ import sys
 import threading
 from datetime import timedelta
 
-from backend.campus import load_guard, sign_confirmation
+from backend.campus import sign_confirmation
 from backend.deepseek import chat
 from backend.storage import Store, Secrets, user_directory
 from backend.notifications import Notices
 from backend import proxy_control
-from backend import settings, diagnostics, campus_tasks
+from backend import settings, campus_tasks
 from backend.process import run_worker
 from contract.mock import ContractError, Handler, LoopbackHTTPServer, TERMINAL, now, validate
-from core import auth, common, netinfo, speed
+from core import common, netinfo
 
 
 def internet_probe(cancelled):

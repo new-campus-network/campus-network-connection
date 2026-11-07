@@ -1,5 +1,4 @@
 """Scene-local redacted report assembly and comparable measurement groups."""
-import json
 from collections import defaultdict
 from backend.privacy import redact_value
 from backend.storage import timestamp

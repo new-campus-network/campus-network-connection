@@ -1,6 +1,5 @@
 import base64
 import socket
-import threading
 import unittest
 from unittest.mock import patch
 from backend.sharing import InternetSharing
