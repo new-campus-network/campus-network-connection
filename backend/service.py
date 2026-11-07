@@ -32,7 +32,9 @@ class NetworkService:
     def __init__(self, guard=None, confirmation_key=None, store=None):
         self.store = store or Store()
         self.secrets = Secrets(self.store)
-        self.comparison_key = self.store.get('comparison_key') or secrets.token_hex(32)
+        self.comparison_key = self.store.get('comparison_key')
+        if not isinstance(self.comparison_key,str) or len(self.comparison_key)!=64 or any(c not in '0123456789abcdef' for c in self.comparison_key):
+            self.comparison_key=secrets.token_hex(32)
         self.store.set_many({'comparison_key':self.comparison_key})
         self.scene = self.store.get('scene', 'unselected' if store is not None else 'home')
         self.revision = self.store.get('scene_revision', 0) + 1
@@ -185,7 +187,7 @@ class NetworkService:
         except Exception:
             with self.condition:
                 if task["state"] not in TERMINAL:
-                    task["nextSteps"] = ["测速服务未返回有效结果，请稍后重试。"]
+                    task["nextSteps"] = ["内网测速未完成：检查对端服务、配对码、局域网权限、防火墙或客户端隔离。" if self.task_params.get(task["taskId"],{}).get("network")=="lan" else "测速服务未返回有效结果，请稍后重试。"]
                     self.transition(task, "failed")
         finally:
             with self.condition:
@@ -235,7 +237,8 @@ class NetworkService:
             params={'upstream':self.proxy.sharing.upstream_proxy}
         if kind == 'speed' and (params or {}).get('network') == 'lan':
             from backend.lan_speed import endpoint
-            endpoint(params.get('server',''))
+            try:endpoint(params.get('server',''))
+            except ValueError:raise ContractError(400,'INVALID_INPUT') from None
             if params.get('path','current') != 'current' or not params.get('pairing_code'):
                 raise ContractError(400,'INVALID_INPUT')
         if kind == 'speed' and (params or {}).get('network') != 'lan' and (params or {}).get('path') == 'proxy':

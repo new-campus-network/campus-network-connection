@@ -125,10 +125,11 @@ class LocalServer:
         if self.timer:self.timer.cancel();self.timer=None
         server=self.server;self.server=None;self.code=None
         if server:
-            server.close_clients();server.shutdown();server.server_close()
+            server.shutdown();server.close_clients();server.server_close()
     def snapshot(self):
-        return {'running':bool(self.server),'url':('http://'+self.server.server_address[0]+':'+str(self.server.server_port)) if self.server else None,
-                'pairing_code':self.code if self.server else None,'expires_seconds':1800}
+        server=self.server;code=self.code
+        return {'running':bool(server),'url':('http://'+server.server_address[0]+':'+str(server.server_port)) if server else None,
+                'pairing_code':code if server else None,'expires_seconds':1800}
 
 
 def measure(params,cancelled=lambda:False):

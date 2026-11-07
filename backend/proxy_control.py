@@ -183,6 +183,7 @@ class ProxyControl:
 
     def perform(self, action, params):
         if action == 'lan_server_start':
+            if self.lan_server.server:raise ContractError(409,'ACTION_CONFLICT')
             from backend.lan_speed import lan_address
             hosts=[]
             for host in get_lan_ips():
