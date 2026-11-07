@@ -10,7 +10,7 @@ import shutil
 import stat
 import subprocess
 import sys
-from zipfile import ZipFile
+from zipfile import ZipFile, BadZipFile
 
 from backend.storage import user_directory
 from contract.mock import ContractError
@@ -25,7 +25,7 @@ def digest(path):
 
 
 def archive_members(path):
-    with ZipFile(path) as archive:
+    with ZipFile(path,metadata_encoding="utf-8") as archive:
         rows=archive.infolist()
         if len(rows)>10000 or sum(row.file_size for row in rows)>1_000_000_000:
             raise ValueError('Update archive exceeds limits')
@@ -38,7 +38,7 @@ def archive_members(path):
         return rows
 
 
-def stage(service, body):
+def _stage_impl(service, body):
     source=Path(body['path'])
     expected=body['sha256'].lower().strip()
     if not re.fullmatch('[0-9a-f]{64}',expected) or source.stat().st_size>500_000_000 or digest(source)!=expected:
@@ -86,6 +86,12 @@ def stage(service, body):
     except Exception:
         shutil.rmtree(folder,ignore_errors=True)
         raise
+
+
+def stage(service,body):
+    try:return _stage_impl(service,body)
+    except (ValueError,OSError,BadZipFile,subprocess.CalledProcessError,subprocess.TimeoutExpired):
+        raise ContractError(400,'INVALID_INPUT',reason='更新包的完整性、格式、签名或版本校验未通过。') from None
 
 
 def launch(service):

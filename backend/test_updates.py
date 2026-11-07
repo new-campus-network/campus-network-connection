@@ -13,6 +13,24 @@ class UpdateTests(unittest.TestCase):
             with ZipFile(path,'w') as archive:archive.writestr('../outside.exe','unsafe')
             with self.assertRaises(ValueError):archive_members(path)
             self.assertFalse(Path(directory).parent.joinpath('outside.exe').exists())
+    def test_unflagged_utf8_macos_app_name_is_read_consistently(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'unicode.zip'
+            filename='个人网络助手.app/Contents/Info.plist'
+            placeholder='q'*len(filename.encode('utf-8'))
+            with ZipFile(path,'w') as archive:archive.writestr(placeholder,b'fixture')
+            path.write_bytes(path.read_bytes().replace(placeholder.encode(),filename.encode('utf-8')))
+            self.assertEqual(archive_members(path)[0].filename,filename)
+    def test_new_archive_is_compatible_with_old_reader_and_keeps_executable_mode(self):
+        from scripts.archive_network_macos import archive_app
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);app=root/'个人网络助手.app';binary=app/'Contents/MacOS/network-desk'
+            binary.parent.mkdir(parents=True);binary.write_bytes(b'fixture');binary.chmod(0o755)
+            archive=root/'app.zip';archive_app(app,archive)
+            with ZipFile(archive) as reader:
+                entry=reader.getinfo('个人网络助手.app/Contents/MacOS/network-desk')
+                self.assertTrue(entry.flag_bits & 0x800)
+                self.assertEqual((entry.external_attr>>16)&0o777,0o755)
     def transaction(self, healthy):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);target=root/'installed';candidate=root/'candidate'
