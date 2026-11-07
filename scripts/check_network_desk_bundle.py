@@ -10,7 +10,7 @@ from zipfile import ZipFile
 from pathlib import Path
 
 
-def main(archive):
+def main(archive,cloud=False):
     with tempfile.TemporaryDirectory(prefix="network-desk-smoke-") as folder:
         if sys.platform == "win32":
             with ZipFile(archive) as bundle:
@@ -28,6 +28,16 @@ def main(archive):
         report = Path(folder) / "bundle-smoke.txt"
         env["CNM_BUNDLE_SMOKE"] = str(report)
         env["CNM_TEST_DATA_DIR"] = str(Path(folder) / "user-data")
+        env.pop("CNM_SMOKE_REQUIRE_CLOUD",None)
+        if cloud:
+            sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+            from backend.storage import Store,Secrets
+            store=Store(Path(env["CNM_TEST_DATA_DIR"])/'networkdesk.sqlite3')
+            try:
+                if not Secrets(store).get('model'):raise RuntimeError('Test model credential is not configured')
+                store.set_many({'model_key_configured':True,'cloud_consent':True,'model':'deepseek-flash','legacy_migrated':True})
+            finally:store.close()
+            env["CNM_SMOKE_REQUIRE_CLOUD"]='1'
         subprocess.run([executable], cwd=folder, env=env, timeout=90, check=True)
         result = report.read_text(encoding="utf-8") if report.exists() else ""
         match = re.fullmatch(r"BUNDLE_SMOKE passed=true port=(\d+)", result)
@@ -52,4 +62,4 @@ def main(archive):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1],cloud="--cloud" in sys.argv[2:])

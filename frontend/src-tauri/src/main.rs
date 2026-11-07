@@ -250,6 +250,7 @@ async fn network(
             }
             "sharing_guides" => service.request(Method::GET, "/v1/sharing/guides", None),
             "campus_sessions" => service.request(Method::GET, "/v1/campus/sessions", None),
+            "retest_repair" => service.request(Method::POST,"/v1/repairs/retest",Some(payload)),
             "proxy" => service.request(Method::GET, "/v1/proxy", None),
             "status" => service.request(Method::GET, "/v1/status", None),
             "capabilities" => service.request(Method::GET, "/v1/capabilities", None),
@@ -395,17 +396,17 @@ fn main() {
             if smoke && payload.event() == tauri::webview::PageLoadEvent::Finished {
                 webview
                     .eval(
-                        r#"window.__TAURI_INTERNALS__.invoke('network', {operation: 'status', payload: {}})
+                        &r#"window.__TAURI_INTERNALS__.invoke('network', {operation: 'status', payload: {}})
                         .then(async status => {
                           if (!Number.isInteger(status.sceneRevision)) return false;
                           const chat = await window.__TAURI_INTERNALS__.invoke('network', {
                             operation: 'chat', payload: {prompt: '当前网络状态',
                               sceneRevision: status.sceneRevision, diagnosisRequested: false}
                           });
-                          return chat.source === 'local' && typeof chat.text === 'string';
+                          return chat.source === '__SMOKE_SOURCE__' && typeof chat.text === 'string';
                         })
                         .catch(() => false)
-                        .then(passed => window.__TAURI_INTERNALS__.invoke('bundle_smoke_result', {passed}));"#,
+                        .then(passed => window.__TAURI_INTERNALS__.invoke('bundle_smoke_result', {passed}));"#.replace("__SMOKE_SOURCE__", if std::env::var_os("CNM_SMOKE_REQUIRE_CLOUD").is_some() {"deepseek"} else {"local"}),
                     )
                     .expect("inject bundle smoke");
             }

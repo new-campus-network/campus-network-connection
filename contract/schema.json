@@ -1890,6 +1890,52 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "navigationRequests": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "enum": [
+                      "campus",
+                      "proxy",
+                      "settings",
+                      "speed"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "page",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "retestRequests": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{16}$"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "operationId",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -1930,7 +1976,8 @@
         "model": {
           "type": "string",
           "enum": [
-            "deepseek-flash"
+            "deepseek-flash",
+            "deepseek-v4-pro"
           ]
         },
         "model_key": {
@@ -2815,6 +2862,42 @@
       },
       "required": [
         "path"
+      ],
+      "additionalProperties": false
+    },
+    "RepairRetest": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        "sceneRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "operationId",
+        "sceneRevision"
+      ],
+      "additionalProperties": false
+    },
+    "AgentUserSetup": {
+      "type": "object",
+      "properties": {
+        "destination": {
+          "enum": [
+            "profiles",
+            "subscription",
+            "device_access",
+            "model",
+            "lan_pairing"
+          ]
+        }
+      },
+      "required": [
+        "destination"
       ],
       "additionalProperties": false
     }

@@ -9,8 +9,11 @@ def run(mode):
     if mode == 'model':
         from backend.deepseek import complete
         from urllib.error import HTTPError
-        try:result=complete(payload['key'],payload['messages'],payload['tools'])
-        except HTTPError as error:result={'_provider_error':'AUTHENTICATION' if error.code in {401,403} else ('RATE_LIMITED' if error.code==429 else 'NETWORK_OR_RESPONSE')}
+        try:result=complete(payload['key'],payload['messages'],payload['tools'],payload.get('model','deepseek-flash'))
+        except HTTPError as error:result={'_provider_error':'AUTHENTICATION' if error.code in {401,403} else ('RATE_LIMITED' if error.code==429 else ('QUOTA' if error.code==402 else 'NETWORK_OR_RESPONSE'))}
+    elif mode == 'repair_inspect':
+        from backend.repairs import inspect
+        result=inspect()
     elif mode == 'speed':
         from backend.speed_tasks import measure
         result = measure(payload)

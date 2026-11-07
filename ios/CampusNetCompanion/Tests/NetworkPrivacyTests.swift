@@ -9,6 +9,13 @@ final class NetworkPrivacyTests: XCTestCase {
             XCTAssertFalse(redacted.contains(secret))
         }
     }
+    func testStructuredToolResultStaysValidJSONWithoutSecrets() throws {
+        let object:[String:Any]=["nested":["pairing_code":"synthetic-private-code"],"value":"https://example.com/?token=synthetic","normal":true]
+        let data=try JSONSerialization.data(withJSONObject:NetworkPrivacy.redactObject(object))
+        let roundtrip=try JSONSerialization.jsonObject(with:data) as? [String:Any]
+        XCTAssertEqual(roundtrip?["normal"] as? Bool,true)
+        XCTAssertFalse(String(data:data,encoding:.utf8)!.contains("synthetic"))
+    }
     func testOrdinaryObservationPreserved() {
         XCTAssertEqual(NetworkPrivacy.redact("Apple HTTPS 可达 42 ms"), "Apple HTTPS 可达 42 ms")
     }

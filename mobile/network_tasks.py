@@ -61,10 +61,11 @@ def speed(cancelled=lambda: False):
             'notice':'HTTP 传输平均速率；不代表 ICMP 丢包或信号强度。'}
 
 
-def answer(question, records, key=None, consent=False):
+def answer(question, records, key=None, consent=False, model="deepseek-flash"):
+    if model not in {"deepseek-flash","deepseek-v4-pro"}:raise ValueError("Unsupported model")
     from privacy import redact, redact_value
     if key and consent:
-        body = {'model':'deepseek-flash','max_tokens':600,'thinking':{'type':'disabled'},
+        body = {'model':model,'max_tokens':600,'thinking':{'type':'disabled'},
                 'messages':[{'role':'system','content':'根据提供的真实网络证据用中文解释。无证据时说明待检测，不声称已修复。不能运行命令或索要密码。'},
                             {'role':'user','content':redact(question)+'\n'+json.dumps(redact_value(records[-2:]),ensure_ascii=False)}]}
         with opener().open(Request('https://api.deepseek.com/chat/completions', data=json.dumps(body).encode(),

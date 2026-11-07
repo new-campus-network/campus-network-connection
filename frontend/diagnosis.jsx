@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { network } from './desktop.jsx';
+import { network, repairActionLabels, taskStates } from './desktop.jsx';
 
 export function DiagnosisOptions({ campus, live }) {
   const [symptom, setSymptom] = useState('no_internet');
@@ -99,21 +99,21 @@ export function RepairPanel({ sceneRevision, retest }) {
   const [message, setMessage] = useState('');
   const [operation, setOperation] = useState(null);
   useEffect(() => {
-    if (!operation || operation.state !== 'running') return;
+    if (!operation) return;
     let current = true;
     const timer = setInterval(async () => {
-      try { const value = await network('proxy'); if (current) setOperation(value.operation); }
+      try { const value = await network('proxy'); if (current) {const journey=value.repairJourneys?.find(row=>row.id===value.operation?.repairId);setOperation(value.operation?{...value.operation,...(journey?{assessmentLabel:journey.assessmentLabel}:{})}:null);} }
       catch (error) { if (current) setMessage(String(error)); }
     }, 1000);
     return () => { current = false; clearInterval(timer); };
-  }, [operation]);
+  }, [operation?.id]);
   async function perform(action) {
     setBusy(true); setMessage('');
     try {
       const result = await network('confirm', { action, target: 'local', params: {}, sceneRevision });
       if (result) {
         const value = await network('proxy'); setOperation(value.operation);
-        setMessage('已提交系统操作。管理员确认后会显示结果，请随后复测。');
+        setMessage(action==='operation_cancel' ? '已请求取消；系统授权阶段可能已完成部分修改，请随后复测或恢复原设置。' : '已提交系统操作。管理员确认后会显示结果，请随后复测。');
       } else setMessage('已取消，未修改网络。');
     } catch (error) { setMessage(String(error)); }
     finally { setBusy(false); }
@@ -126,8 +126,9 @@ export function RepairPanel({ sceneRevision, retest }) {
       ['disable_system_proxy', '停用系统 HTTP / PAC 代理'], ['reconnect_network', '重新连接当前网络'],
       ['restore_network', '恢复首次处理前设置'],
     ].map(([action, title]) => <button key={action} disabled={blocked} onClick={() => perform(action)}>{title}</button>)}
-    {operation && <p role="status">{operation.action} · {operation.state} {operation.message}</p>}
-    <button disabled={blocked} onClick={retest}>复测当前网络</button>
+    {operation?.state==='running' && <button disabled={busy} onClick={()=>perform('operation_cancel')}>请求取消本次处理</button>}
+    {operation && <p role="status">{repairActionLabels[operation.action]||operation.action} · {taskStates[operation.state]||operation.state} {operation.message} {operation.assessmentLabel}</p>}
+    <button disabled={blocked} onClick={()=>retest(operation?.repairId && operation.state!=='running' ? operation.repairId : null)}>复测当前网络并记录结果</button>
     {message && <p role="status">{message}</p>}
   </section>;
 }

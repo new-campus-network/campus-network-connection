@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { network } from './desktop.jsx';
+import { network, repairActionLabels, taskStates } from './desktop.jsx';
 
 function useResource(operation, refreshKey = '') {
   const [data, setData] = useState(null);
@@ -30,7 +30,7 @@ export function SettingsPanel({ onRefresh }) {
   }
   return <section className="panel">
     <h2>设置与隐私</h2>
-    <p>个人网络助手 1.1.0 候选 · 本机核心免注册。下载需拥有此私有仓库访问权限。</p>
+    <p>个人网络助手 {data?.app_version||'开发候选'} · 本机核心免注册。下载需拥有此私有仓库访问权限。</p>
     <button onClick={async () => { try { await network('open_release'); } catch (error) { setError(String(error)); } }}>查看 GitHub 版本与下载</button>
     <details><summary>从私有 GitHub 下载包安装更新</summary>
       <p>在上方版本页登录 GitHub，下载对应平台 ZIP 和 SHA-256 文件。先核对来源，再填写该文件中的64位哈希值并选择 ZIP。安装失败会恢复旧版。</p>
@@ -53,6 +53,10 @@ export function SettingsPanel({ onRefresh }) {
       <h3>DeepSeek 模型</h3>
       <p>云端助手接收本轮问题和经本地脱敏的检测证据。校园密码、模型密钥和订阅令牌由本机保护。</p>
       <p>模型密钥{data.model_key_configured ? '已配置' : '尚未配置'}，模型 {data.model}。</p>
+      <label>调用模型<select value={data.model} disabled={busy} onChange={event=>save({model:event.target.value})}>
+        {(data.supported_models||['deepseek-flash']).map(model=><option key={model} value={model}>{model}</option>)}
+      </select></label>
+      <p>连接测试核对所选模型是否可用；更换模型会影响响应时间和API费用。</p>
       <label><input type="checkbox" checked={data.cloud_consent} disabled={busy}
         onChange={event => save({ cloud_consent: event.target.checked })}/> 允许向 DeepSeek 发送本轮问题与脱敏证据</label>
       <form onSubmit={event => { event.preventDefault(); save({ model_key: key }); }}>
@@ -189,6 +193,10 @@ export function HistoryPanel({ scene }) {
     {data?.weekly && <div><h3>最近7天汇总</h3>
       <p>{data.weekly.taskCount} 次检查 · {data.weekly.lossEvents} 次外网失败事件 · {data.weekly.recoveryEvents} 次恢复 · {data.weekly.monitoringGaps} 段监测空档</p>
       <p>完整观测的断网时长：{data.weekly.measuredOutageSeconds} 秒；{data.weekly.unmeasuredIntervals} 段无法计时。</p><p>{data.weekly.notice}</p></div>}
+    {data?.repairJourneys?.map(journey=><div key={journey.id}><h3>处理与复测</h3>
+      <p>{repairActionLabels[journey.action]||journey.action} · {taskStates[journey.actionState]||journey.actionState} · {journey.assessmentLabel}</p>
+      <p>处理前任务：{journey.beforeTaskId||'无原始证据'}；复测任务：{journey.afterTaskId||'尚未复测'}</p>
+    </div>)}
     {data?.comparisons?.map((comparison, index) => <div key={index}><h3>相同条件前后对照</h3>
       <p>{Object.values(comparison.conditions).join(' · ')}</p>
       <table><thead><tr><th>指标</th><th>上次</th><th>本次</th><th>变化</th></tr></thead><tbody>

@@ -11,6 +11,7 @@ from kivy.uix.label import Label
 
 def attach(root, app, font):
     app.scene = 'unselected'
+    app.scene_revision=0
     app.network_cancel = threading.Event()
     app.network_busy = False
     app.network_records = []
@@ -34,6 +35,7 @@ def attach(root, app, font):
     toolbar = BoxLayout(size_hint_y=None,height=44,spacing=6)
     def choose(scene):
         previous = app.scene
+        if scene!=previous:app.scene_revision+=1
         if scene != 'campus':
             if previous == 'campus':
                 app.mobile_settings['guard_wanted'] = app._android_guard_requested or bool(app._guard_event)
@@ -42,6 +44,7 @@ def attach(root, app, font):
                 app._guard_event.cancel(); app._guard_event=None
         app.scene = scene
         app.network_cancel.set()
+        if hasattr(app,'agent_proposal_row'):app.agent_proposal_row.clear_widgets()
         for widget, height in root.campus_widgets:
             widget.disabled = scene != 'campus'
             widget.opacity = 1 if scene == 'campus' else 0
@@ -107,25 +110,69 @@ def attach(root, app, font):
     question=TextInput(hint_text='向本地/云端网络助手提问',multiline=False,size_hint_y=None,height=42,font_name=font)
     root.add_widget(question,index=1)
     actions=BoxLayout(size_hint_y=None,height=44)
-    def ask():
-        prompt=question.text
-        records=[r for r in app.network_records if r.get('scene')==app.scene]
-        question.text=''
+    proposal_row=BoxLayout(orientation="vertical",size_hint_y=None,height=0,spacing=4)
+    proposal_row.bind(minimum_height=proposal_row.setter("height"))
+    app.agent_proposal_row=proposal_row
+    root.add_widget(proposal_row,index=1)
+    def confirm_proposal(proposal):
+        if proposal.get('scene')!=app.scene or proposal.get('revision')!=app.scene_revision:
+            root.log('场景已变化，请重新生成计划。');return
+        if proposal['action']=='settings':
+            root.log('请在下方模型选择与密钥设置中完成配置。');return
+        if proposal['action']=='lan_setup':
+            lan_url.focus=True;root.log('请在内网测速栏填写地址和配对码，不向模型发送配对码。');return
+        from kivy.uix.popup import Popup
+        panel=BoxLayout(orientation='vertical')
+        panel.add_widget(Label(text=proposal['label'],font_name=font))
+        buttons=BoxLayout(size_hint_y=None,height=48)
+        popup=Popup(title='确认助手计划',content=panel,size_hint=(.9,.35))
+        def execute(*_):
+            popup.dismiss()
+            if proposal.get('scene')!=app.scene or proposal.get('revision')!=app.scene_revision:
+                root.log('确认已过期，请重新生成计划。');return
+            if proposal['action']=='speed':run('speed')
+            elif proposal['action']=='export_report':
+                from report_export import export_report
+                export_report(app,root)
+        yes=Button(text='确认',font_name=font);yes.bind(on_release=execute)
+        no=Button(text='取消',font_name=font);no.bind(on_release=lambda *_:popup.dismiss())
+        buttons.add_widget(yes);buttons.add_widget(no);panel.add_widget(buttons);popup.open()
+    def ask(allow_probe=False):
+        if app.network_busy:root.log('已有任务运行，请等待或取消。');return
+        prompt=question.text;question.text=''
+        records=[dict(r) for r in app.network_records if r.get('scene')==app.scene]
+        scene=app.scene;revision=app.scene_revision;settings_snapshot=dict(app.mobile_settings)
+        app.network_cancel=threading.Event();cancel=app.network_cancel;app.network_busy=True
+        proposal_row.clear_widgets()
         def work():
             try:
-                from network_tasks import answer
+                from agent_runtime import run_turn
+                import network_tasks
                 from guard_service import load_profile_data_if_present
                 path=os.path.join(app.user_data_dir,'model.enc' if app._is_android() else 'model.json')
                 key=load_profile_data_if_present(path).get('key')
-                root.log(answer(prompt,records,key,app.mobile_settings.get('cloud_consent',False)))
-            except Exception: root.log('云端助手暂不可用，请使用本地网络检查与证据。')
+                result=run_turn(prompt,scene,records,key=key,consent=settings_snapshot.get('cloud_consent',False),
+                    model=settings_snapshot.get('model','deepseek-flash'),diagnosis_requested=allow_probe,
+                    cancelled=cancel.is_set,diagnose=network_tasks.diagnose,on_plan=lambda text:root.log('计划：'+text))
+                def done(_dt):
+                    if app.scene!=scene or app.scene_revision!=revision:root.log('场景已变化，结果未写入新场景。');return
+                    app.network_records=(app.network_records+result['records'])[-100:];save()
+                    if cancel.is_set():root.log('本轮已取消；已完成的授权检查保留，不执行待确认计划。');return
+                    root.log('助手解释（未修改系统网络设置）：'+result['text'])
+                    for proposal in result['proposals']:
+                        proposal={**proposal,'scene':scene,'revision':revision}
+                        button=Button(text=proposal['label'],font_name=font,size_hint_y=None,height=44)
+                        button.bind(on_release=lambda _b,p=proposal:confirm_proposal(p));proposal_row.add_widget(button)
+                Clock.schedule_once(done)
+            except Exception:root.log('助手暂不可用，未执行系统修改；可使用网络检查。')
+            finally:Clock.schedule_once(lambda _dt:setattr(app,'network_busy',False))
         threading.Thread(target=work,daemon=True).start()
     def history():
         records=[r for r in app.network_records if r.get('scene')==app.scene]
         root.log(json.dumps(records[-5:],ensure_ascii=False) if records else '此场景尚无记录。')
     def clear():
         app.network_records=[];save();root.log('历史已清除。')
-    for title,cb in [('发送',ask),('最近记录',history),('清空记录',clear)]:
+    for title,cb in [('发送',lambda:ask(False)),('询问并允许检查',lambda:ask(True)),('最近记录',history),('清空记录',clear)]:
         b=Button(text=title,font_name=font);b.bind(on_release=lambda _b,f=cb:f());actions.add_widget(b)
     root.add_widget(actions,index=1)
     def export():
@@ -157,4 +204,24 @@ def attach(root, app, font):
             save()
         button.bind(on_release=toggle);toggles.add_widget(button)
     root.add_widget(toggles,index=1)
+    from kivy.uix.spinner import Spinner
+    model_picker=Spinner(text=app.mobile_settings.get('model','deepseek-flash'),values=('deepseek-flash','deepseek-v4-pro'),font_name=font,size_hint_y=None,height=42)
+    def choose_model(_widget,value):
+        app.mobile_settings['model']=value;save()
+    model_picker.bind(text=choose_model)
+    root.add_widget(model_picker,index=1)
+    def model_test():
+        if app.network_busy:root.log('请先等待当前任务结束或取消。');return
+        if not app.mobile_settings.get('cloud_consent',False):root.log('请先允许云端连接；连接测试不上传检测记录。');return
+        selected=app.mobile_settings.get('model','deepseek-flash')
+        def work():
+            try:
+                from agent_runtime import test_model
+                from guard_service import load_profile_data_if_present
+                path=os.path.join(app.user_data_dir,'model.enc' if app._is_android() else 'model.json')
+                result=test_model(load_profile_data_if_present(path).get('key'),selected);root.log(result['message'])
+            except Exception:root.log('模型连接未确认，请检查设置和网络。')
+        threading.Thread(target=work,daemon=True).start()
+    model_test_button=Button(text='测试所选模型连接（不上传检测记录）',font_name=font,size_hint_y=None,height=42)
+    model_test_button.bind(on_release=lambda *_:model_test());root.add_widget(model_test_button,index=1)
     choose(app.scene)

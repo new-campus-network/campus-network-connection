@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "个人网络助手本地管理契约",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "paths": {
     "/v1/status": {
@@ -1025,6 +1025,61 @@
             "application/json": {
               "schema": {
                 "$ref": "schema.json#/$defs/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/repairs/retest": {
+      "post": {
+        "operationId": "retestRepair",
+        "responses": {
+          "202": {
+            "description": "Success",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/TaskResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Contract error",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/RepairRetest"
               }
             }
           }

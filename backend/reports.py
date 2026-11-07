@@ -31,7 +31,10 @@ def report(service):
                                 'delta': round(item['measurement'] - before['measurement'], 3), 'unit': item['unit']})
         comparisons.append({'conditions': dict(zip(condition_keys, identity)),
                             'taskIds': [previous['taskId'], latest['taskId']], 'changes': changes})
-    return dict(safe, comparisons=comparisons, weekly=weekly_summary(tasks,events), generatedAt=timestamp(), scene=service.scene,
+    journeys={}
+    for event in safe['events']:
+        if event['category']=='repair_journey':journeys.setdefault(event['details']['id'],dict(event['details'],assessmentLabel=__import__('backend.repair_journeys',fromlist=['LABELS']).LABELS.get(event['details']['assessment'],'尚未确认')))
+    return dict(safe, repairJourneys=list(journeys.values()),comparisons=comparisons, weekly=weekly_summary(tasks,events), generatedAt=timestamp(), scene=service.scene,
                 notice='对照仅限记录的条件一致；未记录的环境变化仍可能影响结果。')
 
 

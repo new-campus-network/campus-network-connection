@@ -1,6 +1,7 @@
 """Validated settings and profile API backed by the user store."""
 
 import secrets
+import os
 from urllib.parse import urlsplit, urlunsplit
 
 from backend.campus import CampusGuard
@@ -15,6 +16,9 @@ DEFAULTS = {
 
 def snapshot(service):
     result = {k: service.store.get(k, v) for k, v in DEFAULTS.items()}
+    from backend.deepseek import SUPPORTED_MODELS
+    result['app_version']=os.environ.get('CNM_DESKTOP_VERSION','development')
+    result['supported_models']=list(SUPPORTED_MODELS)
     result['model_key_configured'] = service.store.get('model_key_configured', False)
     result['recovery_notice'] = service.store.recovery_notice or service.store.get('data_recovery_notice')
     result['backup_warning'] = service.store.backup_error
@@ -71,7 +75,7 @@ def routes(service, method, path, body):
         if not service.store.get('cloud_consent', False) or not service.store.get('model_key_configured', False):
             raise ContractError(403, 'PERMISSION_REQUIRED')
         from backend.deepseek import test_connection
-        return test_connection(service.secrets.get('model'))
+        return test_connection(service.secrets.get('model'),service.store.get('model','deepseek-flash'))
     if path == '/v1/portal/candidates' and method == 'GET':
         return {'candidates': service.portal_candidates}
     if path == '/v1/profiles/import' and method == 'POST':
@@ -100,6 +104,7 @@ def routes(service, method, path, body):
             service.store.set_many(values)
             if body.get('history_enabled') is False:
                 service.store.clear_history()
+                service.repair_journeys.clear()
             return snapshot(service)
     if path == '/v1/profiles':
         if method == 'GET':
@@ -133,6 +138,7 @@ def routes(service, method, path, body):
         return report(service)
     if path == '/v1/history/clear' and method == 'POST':
         service.store.clear_history()
+        service.repair_journeys.clear()
         service.tasks = {k: t for k, t in service.tasks.items() if t['state'] not in {'succeeded', 'failed', 'partial', 'cancelled'}}
         service.events = {k: v for k, v in service.events.items() if k in service.tasks}
         return {'deleted': True}

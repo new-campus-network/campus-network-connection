@@ -15,7 +15,14 @@ from core import common, netinfo
 def inspect_connection():
     mode, ssid = netinfo.get_connection_mode()
     interface = netinfo.get_physical_interface() if common.IS_MACOS else None
-    return {'mode': mode, 'ssid': ssid, 'interface': interface, 'ssid_available': bool(ssid), 'interface_available': bool(interface),
+    if common.IS_WINDOWS:
+        try:
+            result=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',
+                "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex"],
+                capture_output=True,timeout=3,creationflags=common._NO_WINDOW)
+            interface=int(result.stdout.decode('ascii').strip()) if result.returncode==0 else None
+        except (OSError,ValueError,subprocess.TimeoutExpired):pass
+    return {'gateway':netinfo.get_gateway(), 'mode': mode, 'ssid': ssid, 'interface': interface, 'ssid_available': bool(ssid), 'interface_available': bool(interface),
             'vpn': bool(netinfo.vpn_active())}
 
 

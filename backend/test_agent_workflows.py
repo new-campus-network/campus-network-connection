@@ -30,7 +30,7 @@ class AgentWorkflowTests(unittest.TestCase):
                 response=chat(self.service,'检查状态',key='synthetic-key')
                 self.assertIn(expected,response['text']);self.assertEqual(response['source'],'local')
     def test_prompt_and_context_do_not_send_known_model_key(self):
-        def provider(key,messages,tools,cancelled,timeout):
+        def provider(key,messages,tools,cancelled,timeout,model="deepseek-flash"):
             self.assertNotIn('synthetic-private-key',str(messages))
             self.assertIn('history',messages[0]['content'])
             return {'content':'尚未检测，不声称修复。'}

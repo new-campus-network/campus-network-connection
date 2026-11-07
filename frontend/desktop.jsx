@@ -7,6 +7,7 @@ export const taskNames = { diagnose: '网络检查', speed: '测速', campus_aut
   sharing_check: '共享出口自检', portal_discovery: '门户发现', profile_validation: '门户与网络验证' };
 export const taskStates = { queued: '等待中', running: '运行中', cancelling: '正在取消', cancelled: '已取消', succeeded: '已完成', partial: '部分完成', failed: '失败' };
 export const observations = { normal: '正常', abnormal: '异常', unknown: '待检测' };
+export const repairActionLabels={dns_auto:'恢复自动DNS',dns_public:'使用公共DNS',disable_system_proxy:'停用系统代理',reconnect_network:'重新连接网络',restore_network:'恢复原设置'};
 export const guardStates = { inactive: '未启用', running: '运行中', paused: '已暂停' };
 
 export function useDesktopNetwork(enabled) {
@@ -101,6 +102,10 @@ export function useDesktopNetwork(enabled) {
       });
       setTask(result);
       if (!activeTask(result)) await refresh();
+    }),
+    retestRepair: id => run(async () => {
+      setTask(await network('retest_repair',{operationId:id,sceneRevision:status.sceneRevision}));
+      await refresh();
     }),
     cancel: () => run(async () => {
       setTask(await network('cancel', { taskId: task.taskId }));

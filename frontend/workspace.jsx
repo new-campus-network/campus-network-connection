@@ -60,7 +60,7 @@ export function FeatureSections({ page, campus, desktop }) {
   </div>;
 }
 
-export function AgentChat({ context, pageContext, task, latestResult, onCheck, onCancel, onSettings, live, liveTask }) {
+export function AgentChat({ context, pageContext, task, latestResult, onCheck, onCancel, onSettings, onNavigate, live, liveTask }) {
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState([]);
   const [repairChoice, setRepairChoice] = useState(null);
@@ -76,7 +76,7 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
     if (live) {
       const reply = await live.ask(question, diagnosisRequested, pageContext);
       if (reply) {
-        setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source, proposals: reply.proposals }]);
+        setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source, proposals: reply.proposals, navigationRequests:reply.navigationRequests,retestRequests:reply.retestRequests }]);
         setDraft('');
       }
       return;
@@ -95,9 +95,12 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
     </header>
     <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
       <p><strong>网络助手</strong> 你可以问我当前网络状态，或在这里查看检测、修复确认和复测。{!live && '当前对话使用本地规则演示。'}</p>
-      {messages.map(({ question, reply, source, proposals }, index) => <React.Fragment key={index}>
+      {messages.map(({ question, reply, source, proposals, navigationRequests, retestRequests }, index) => <React.Fragment key={index}>
         <p className="chat-user"><strong>你</strong> {question}</p>
         <p><strong>{source === 'deepseek' ? 'DeepSeek' : source ? '本地助手' : '网络助手'}</strong> {reply}</p>
+        {live && <p className="muted">以上为助手解释；是否恢复以检测和复测记录为准，系统修改仍需确认。</p>}
+        {navigationRequests?.map((request,i)=><button key={'nav'+i} onClick={()=>onNavigate?.(request.page)}>{request.label}</button>)}
+        {retestRequests?.map((request,i)=><button key={'retest'+i} disabled={live.blocked} onClick={()=>live.retestRepair(request.operationId)}>{request.label}</button>)}
         {proposals?.map((proposal, proposalIndex) => <div className="chat-tool" key={proposalIndex}>
           <p>待确认计划：{proposal.impact}</p>
           <pre>{JSON.stringify(proposal.params, null, 2)}</pre>

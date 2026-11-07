@@ -42,6 +42,8 @@ class NetworkService:
         self.condition = threading.Condition()
         self.tasks = {}
         self.events = {}
+        from backend.repair_journeys import load
+        self.repair_journeys=load(self)
         self.active = None
         self.observation = None
         self.connection_info = {}
@@ -95,6 +97,9 @@ class NetworkService:
         if task['state'] in TERMINAL:
             return
         task["state"] = state
+        if state in TERMINAL:
+            from backend.repair_journeys import finish_retest
+            finish_retest(self,task)
         self.emit(task, "state", {"state": state})
         self.store.task(task, task.get('scene', self.scene))
 
@@ -140,7 +145,7 @@ class NetworkService:
                     return
                 if isinstance(details, dict):
                     self.connection_info = details['connection']
-                    task['conditions'] = {'connection': self.connection_info}
+                    task['conditions'] = {**task.get('conditions',{}),'connection': self.connection_info}
                     details = details['rows']
                 for target, source, observed, measurement, unit in details:
                     self.record(task, target, source, observed, measurement, unit)
@@ -358,7 +363,10 @@ class NetworkService:
                 self.transition(task, "succeeded" if result == "normal" else "partial")
 
     def route(self, method, path, body):
-        if path == '/v1/data/restore' and method == 'POST':
+        if path == '/v1/repairs/retest' and method == 'POST':
+            from backend.repair_journeys import retest
+            return 202,'TaskResponse',retest(self,body)
+        if path == '/v1/data/restore'  and method == 'POST':
             from backend.data_recovery import prepare_restore
             return 200, 'ExtensionResponse', prepare_restore(self, body['path'])
         if path == '/v1/data/backup' and method == 'GET':
@@ -447,6 +455,7 @@ class NetworkService:
 class LocalHandler(Handler):
     def request_schema(self, method, path):
         return {
+            ('POST', '/v1/repairs/retest'): 'RepairRetest',
             ('POST', '/v1/data/restore'): 'DatabaseRestore',
             ('POST', '/v1/update/stage'): 'UpdateStage',
             ('POST', '/v1/chat/cancel'): 'Empty',

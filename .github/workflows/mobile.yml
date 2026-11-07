@@ -78,7 +78,7 @@ jobs:
           mkdir -p build_mobile
           cp mobile/main.py mobile/buildozer.spec build_mobile/
           cp mobile/startup_status.py mobile/scene_ui.py mobile/network_tasks.py mobile/network_identity.py build_mobile/
-          cp mobile/report_export.py build_mobile/
+          cp mobile/report_export.py mobile/agent_runtime.py build_mobile/
           cp backend/lan_speed.py build_mobile/
           cp backend/privacy.py build_mobile/
           cp mobile/guard_service.py build_mobile/

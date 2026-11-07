@@ -62,7 +62,8 @@ class ProxyControl:
         self.engine.stop()
 
     def snapshot(self):
-        return {'lan_speed':self.lan_server.snapshot(), 'operation': self.operation, 'engine': self.engine.snapshot(),
+        from backend.repair_journeys import rows
+        return {'repairJourneys':rows(self.service), 'lan_speed':self.lan_server.snapshot(), 'operation': self.operation, 'engine': self.engine.snapshot(),
                 'subscription': self.service.store.get('subscription_summary', {'nodes': [], 'rejected': 0}),
                 'sharing': {'running': bool(self.sharing and self.sharing.running),
                             'port': self.sharing.port if self.sharing else None,
@@ -86,12 +87,13 @@ class ProxyControl:
             guides.append({'url':url, 'pac':url+'proxy.pac', 'qr':'data:image/png;base64,'+base64.b64encode(buffer.getvalue()).decode()})
         return {'guides':guides}
 
-    def preview(self, body):
+    def preview(self, body, cancelled=lambda:False):
         self.service.check_revision(body['sceneRevision'])
         if not self.service.confirmation_key:
             raise ContractError(403, 'CONFIRMATION_REQUIRED')
         action, params = body['action'], body['params']
-        bound = repairs.inspect() if action in repairs.ACTIONS else None
+        from backend.process import run_worker
+        bound = run_worker("repair_inspect",{},cancelled,12) if action in repairs.ACTIONS else None
         if action == 'campus_logout':
             from backend.campus_sessions import snapshot
             snapshot(self.service)
@@ -147,22 +149,30 @@ class ProxyControl:
                 self.cancel_event.clear()
                 operation = {'id': secrets.token_hex(8), 'action': action, 'state': 'running'}
                 self.operation = operation
+                if action in repairs.ACTIONS:
+                    from backend.repair_journeys import begin
+                    begin(self.service,operation,bound)
                 def work():
                     outcome = 'failed'
                     try:
                         if action in repairs.ACTIONS:
                             repairs.run(self.service, action, bound, self.cancel_event.is_set)
+                            if self.cancel_event.is_set():raise InterruptedError("Cancellation requested after system handoff")
                         else:
                             self.perform(action, params)
                         operation['state'] = 'succeeded'
                         outcome = 'succeeded'
                     except InterruptedError:
                         operation['state'] = 'cancelled'
+                        operation['message']='已请求取消；系统授权阶段可能已完成部分修改，请复测或使用恢复原设置。'
                         outcome = 'cancelled'
                     except Exception:
                         operation['state'] = 'failed'
                         operation['message'] = '操作未完成，请检查网络、订阅格式或系统授权后重试。'
                     finally:
+                        if action in repairs.ACTIONS:
+                            from backend.repair_journeys import finish_action
+                            with self.service.condition:finish_action(self.service,operation)
                         self.service.store.event(self.service.scene, 'proxy_operation', {'action': action, 'outcome': outcome})
                 threading.Thread(target=work, daemon=True).start()
                 result = {'operationId': operation['id'], 'state': 'running'}
