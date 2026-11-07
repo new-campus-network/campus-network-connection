@@ -17,8 +17,9 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):configuration(dict(request, command='whoami'))
     def test_failed_node_check_restores_previous_node(self):
         engine=Engine(Path(tempfile.gettempdir())/'unused-engine-test')
-        engine.request=Mock(side_effect=[{'proxies':{'group':{'all':['old','new'],'now':'old'}}},{},OSError('failed'),{}])
-        with self.assertRaises(OSError):engine.switch('group','new')
+        engine.request=Mock(side_effect=[{'proxies':{'group':{'all':['old','new'],'now':'old'}}},{},{}])
+        with patch('backend.process.run_worker',side_effect=OSError('failed')):
+            with self.assertRaises(OSError):engine.switch('group','new')
         self.assertEqual(engine.request.call_args.args,('PUT','/proxies/group',{'name':'old'}))
     def test_bad_archive_leaves_existing_install_untouched(self):
         with tempfile.TemporaryDirectory() as directory:

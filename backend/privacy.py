@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 def redact(text):
     text = re.sub(r'(?im)^(authorization|cookie|set-cookie)\s*:.*$', '[REDACTED HEADER]', str(text))
     text = re.sub(r'(?i)\b(?:sk-[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9_]{8,})\b', '[REDACTED]', str(text))
-    text = re.sub(r'(?i)(password|passwd|upass|token|secret|api[_ -]?key|密码|密钥)\s*[=:：]\s*[^\s,;，；]+',
+    text = re.sub(r'(?i)(password|passwd|upass|token|secret|api[_ -]?key|username|user_account|账号|学号|密码|密钥)\s*[=:：]\s*[^\s,;，；]+',
                   lambda match: match[1] + '=[REDACTED]', text)
     text = re.sub(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', '[IP]', text)
     text = re.sub(r'(?i)\b(?:[a-f0-9]{2}[:-]){5}[a-f0-9]{2}\b', '[MAC]', text)
@@ -28,10 +28,16 @@ def redact(text):
 
 
 def redact_value(value):
-    """Preserve JSON shape: never run a text regex across serialized JSON."""
+    """Redact leaves while preserving contract containers and reason enums."""
     if isinstance(value, dict):
-        return {key: ('[REDACTED]' if re.search(r'(?i)password|secret|token|api.?key|username|ssid|gateway|auth_url', key)
-                      else redact_value(item)) for key, item in value.items()}
+        result={}
+        for key,item in value.items():
+            sensitive=bool(re.search(r'(?i)password|secret|token|api.?key|username|ssid|gateway|auth_url',key))
+            if sensitive and isinstance(item,str):result[key]='[REDACTED]'
+            elif sensitive and isinstance(item,dict) and set(item)=={'value','reason'}:
+                result[key]={'value':'[REDACTED]' if isinstance(item['value'],str) else item['value'], 'reason':item['reason']}
+            else:result[key]=redact_value(item)
+        return result
     if isinstance(value, list):
         return [redact_value(item) for item in value]
     return redact(value) if isinstance(value, str) else value

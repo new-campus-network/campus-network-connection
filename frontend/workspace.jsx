@@ -60,7 +60,7 @@ export function FeatureSections({ page, campus, desktop }) {
   </div>;
 }
 
-export function AgentChat({ context, task, latestResult, onCheck, onCancel, onSettings, live, liveTask }) {
+export function AgentChat({ context, pageContext, task, latestResult, onCheck, onCancel, onSettings, live, liveTask }) {
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState([]);
   const [repairChoice, setRepairChoice] = useState(null);
@@ -74,7 +74,7 @@ export function AgentChat({ context, task, latestResult, onCheck, onCancel, onSe
 
   async function ask(question, diagnosisRequested = false) {
     if (live) {
-      const reply = await live.ask(question, diagnosisRequested);
+      const reply = await live.ask(question, diagnosisRequested, pageContext);
       if (reply) {
         setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source, proposals: reply.proposals }]);
         setDraft('');
@@ -109,6 +109,7 @@ export function AgentChat({ context, task, latestResult, onCheck, onCancel, onSe
           }}>查看原生确认并执行</button>
         </div>)}
       </React.Fragment>)}
+      {live?.chatPending && <div className="chat-tool"><p>计划：读取当前场景证据，必要时调用已授权检查；修改仅以待确认计划呈现。</p><button onClick={live.cancelChat}>取消本轮助手任务</button></div>}
       {liveTask && <TaskEvidence task={liveTask}>
         {activeTask(liveTask) && <button className="secondary" disabled={live.busy} onClick={live.cancel}>取消检测</button>}
       </TaskEvidence>}

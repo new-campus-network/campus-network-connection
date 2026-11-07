@@ -175,7 +175,8 @@
                   "report",
                   "speed",
                   "portal_discovery",
-                  "profile_validation"
+                  "profile_validation",
+                  "sharing_check"
                 ]
               },
               "available": {
@@ -389,6 +390,27 @@
             "params"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "sharing_check"
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "params": {
+              "$ref": "#/$defs/Empty"
+            }
+          },
+          "required": [
+            "kind",
+            "sceneRevision",
+            "params"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -407,7 +429,8 @@
             "campus_guard",
             "speed",
             "portal_discovery",
-            "profile_validation"
+            "profile_validation",
+            "sharing_check"
           ]
         },
         "sceneRevision": {
@@ -1221,6 +1244,62 @@
             "sceneRevision"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_check"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "subscription_refresh"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -1634,6 +1713,27 @@
         },
         "diagnosisRequested": {
           "type": "boolean"
+        },
+        "page": {
+          "type": "string",
+          "enum": [
+            "overview",
+            "diagnosis",
+            "speed",
+            "proxy",
+            "campus",
+            "history",
+            "agent",
+            "settings"
+          ]
+        },
+        "taskIds": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{16}$"
+          }
         }
       },
       "required": [
@@ -2528,6 +2628,62 @@
             "sceneRevision"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "update_apply"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "sharing_check"
+            },
+            "target": {
+              "const": "local"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "sceneRevision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "action",
+            "target",
+            "params",
+            "sceneRevision"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -2547,6 +2703,20 @@
       "required": [
         "path",
         "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "DatabaseRestore": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "path"
       ],
       "additionalProperties": false
     }

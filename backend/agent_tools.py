@@ -15,6 +15,7 @@ class AgentTurn:
             self.task_ids = {service.get_task(task_id)["taskId"] for task_id in task_ids}
         self.diagnosis_requested = diagnosis_requested
         self.proposals = []
+        self.created_task_ids = set()
 
     def call(self, name, args):
         service = self.service
@@ -32,6 +33,7 @@ class AgentTurn:
                 result = service.start_diagnosis()
                 self.diagnosis_requested = False
                 self.task_ids.add(result["taskId"])
+                self.created_task_ids.add(result["taskId"])
                 schema = "Task"
             elif name in {"read_task_evidence", "prepare_report"}:
                 validate("TaskLookup" if name == "read_task_evidence" else "ReportPrepare", args)
@@ -47,7 +49,7 @@ class AgentTurn:
                     schema = "Task"
             elif name == 'prepare_action':
                 validate('PreviewRequest', args)
-                if args['action'] not in {'campus_auth', 'campus_guard', 'engine_start', 'engine_stop', 'tun_start', 'node_switch', 'sharing_start', 'sharing_stop', 'speed_test', 'dns_auto', 'dns_public', 'disable_system_proxy', 'reconnect_network', 'restore_network'}:
+                if args['action'] not in {'campus_auth', 'campus_guard', 'engine_start', 'engine_stop', 'tun_start', 'node_switch', 'sharing_start', 'sharing_stop', 'speed_test', 'dns_auto', 'dns_public', 'disable_system_proxy', 'reconnect_network', 'restore_network', 'sharing_check'}:
                     raise ContractError(403, 'PERMISSION_REQUIRED')
                 if len(self.proposals) >= 4:
                     raise ContractError(409, 'ACTION_CONFLICT')

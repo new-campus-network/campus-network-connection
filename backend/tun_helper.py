@@ -48,7 +48,8 @@ def configuration(request):
             'dns':{'enable':True,'listen':'127.0.0.1:0','enhanced-mode':'redir-host',
                    'nameserver':['https://1.1.1.1/dns-query','https://dns.alidns.com/dns-query']},
             'tun':{'enable':True,'stack':'mixed','auto-route':True,'strict-route':True,
-                   'auto-detect-interface':True,'dns-hijack':['any:53']}}
+                   'auto-detect-interface':True,'dns-mode':'disabled','dns-hijack':['any:53'],
+                   'route-exclude-address':['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16','fc00::/7','fe80::/10']}}
 
 
 def run(request_path):
@@ -89,6 +90,15 @@ def run(request_path):
                     break
                 time.sleep(1)
         finally:
+            try:
+                from urllib.request import Request, build_opener, ProxyHandler
+                client=build_opener(ProxyHandler({}))
+                update=Request('http://127.0.0.1:'+str(request['controller'])+'/configs',
+                               data=b'{"tun":{"enable":false}}',method='PATCH',
+                               headers={'Content-Type':'application/json','Authorization':'Bearer '+request['secret']})
+                with client.open(update,timeout=2) as response:response.read(1024)
+            except Exception:
+                pass
             if process.poll() is None:
                 process.terminate()
                 try:process.wait(timeout=5)

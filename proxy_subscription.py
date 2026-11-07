@@ -159,11 +159,18 @@ def parse_subscription(raw):
     return nodes, rejected
 
 
+class _NoHttpsDowngrade(urlrequest.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != 'https':
+            raise SubscriptionError('订阅重定向不能降级为 HTTP')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch_subscription(url, timeout=30):
     parsed = urlsplit((url or "").strip())
     if parsed.scheme != "https" or not parsed.hostname:
         raise SubscriptionError("订阅地址必须是有效 HTTPS URL")
-    opener = urlrequest.build_opener(urlrequest.ProxyHandler({}))
+    opener = urlrequest.build_opener(urlrequest.ProxyHandler({}), _NoHttpsDowngrade())
     req = urlrequest.Request(url, headers={"User-Agent": "CampusNetManager/5"})
     with opener.open(req, timeout=timeout) as response:
         length = response.headers.get("Content-Length")

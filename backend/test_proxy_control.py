@@ -37,8 +37,20 @@ class ProxyTests(unittest.TestCase):
             with self.assertRaises(ValueError): self.proxy.perform('subscription_import', {'text':'bad'})
             save.assert_not_called()
         self.assertEqual(self.service.store.get('subscription_summary')['nodes'], ['old'])
-    def test_lan_approval_rejects_public_and_loopback(self):
-        for ip in ('8.8.8.8', '127.0.0.1'):
+    def test_device_approval_rejects_unspecified_loopback_and_multicast(self):
+        for ip in ('0.0.0.0', '127.0.0.1', '224.0.0.1'):
             with self.assertRaises(ContractError): self.request('sharing_approve', {'ip':ip})
 
 if __name__ == '__main__': unittest.main()
+
+class SubscriptionTransactionTests(unittest.TestCase):
+    def test_metadata_failure_keeps_previous_secret_pointer(self):
+        service=NetworkService();self.addCleanup(service.store.close)
+        service.proxy.engine=Mock(running=False)
+        service.store.set_many({'proxy_node_secret':'previous'})
+        nodes=[{'name':'fixture','type':'hysteria2','server':'example.com','port':443,'password':'synthetic-only'}]
+        with patch('backend.proxy_control.parse_subscription',return_value=(nodes,0)),patch.object(service.secrets,'set') as write,patch.object(service.secrets,'delete') as delete,patch.object(service.store,'set_many',side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):service.proxy.perform('subscription_import',{'text':'synthetic'})
+            identifier=write.call_args.args[0]
+            self.assertNotEqual(identifier,'previous');delete.assert_called_once_with(identifier)
+        self.assertEqual(service.store.get('proxy_node_secret'),'previous')

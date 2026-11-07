@@ -253,6 +253,24 @@ async fn network(
             "proxy" => service.request(Method::GET, "/v1/proxy", None),
             "status" => service.request(Method::GET, "/v1/status", None),
             "capabilities" => service.request(Method::GET, "/v1/capabilities", None),
+            "export_data_backup" => {
+                let data=service.request(Method::GET,"/v1/data/backup",None)?;
+                let source=data["path"].as_str().ok_or("备份路径无效")?;
+                if let Some(file)=app.dialog().file().set_file_name("networkdesk-backup.sqlite3").blocking_save_file() {
+                    let target=file.into_path().map_err(|_| "无法保存到所选位置")?;
+                    std::fs::copy(source,target).map_err(|_| "备份保存失败")?;
+                    Ok(json!({"saved":true}))
+                } else { Ok(json!({"saved":false})) }
+            }
+            "restore_data_backup" => {
+                if let Some(file)=app.dialog().file().add_filter("Network Desk database", &["sqlite3","db","backup"]).blocking_pick_file() {
+                    let source=file.into_path().map_err(|_| "无法读取所选备份")?;
+                    if !app.dialog().message("恢复本机数据备份并重启服务。当前数据会保留为恢复前副本；校园网络绑定须重新验证，云端发送会关闭。仅选择可信备份。").parent(&window).buttons(MessageDialogButtons::OkCancel).blocking_show() { return Ok(Value::Null); }
+                    service.request(Method::POST,"/v1/data/restore",Some(json!({"path":source})))?;
+                    manager.restart()?;
+                    Ok(json!({"restored":true}))
+                } else { Ok(Value::Null) }
+            }
             "stage_update" => {
                 let hash = payload["sha256"].as_str().ok_or("INVALID_INPUT")?;
                 if let Some(file) = app.dialog().file().add_filter("Network Desk ZIP", &["zip"]).blocking_pick_file() {
@@ -291,9 +309,10 @@ async fn network(
             "history" => service.request(Method::GET, "/v1/history", None),
             "clear_history" => service.request(Method::POST, "/v1/history/clear", Some(json!({}))),
             "scene" => service.request(Method::PUT, "/v1/scene", Some(payload)),
-            "task" if matches!(payload["kind"].as_str(), Some("diagnose" | "speed" | "portal_discovery" | "profile_validation")) => {
+            "task" if matches!(payload["kind"].as_str(), Some("diagnose" | "speed" | "portal_discovery" | "profile_validation" | "sharing_check")) => {
                 service.request(Method::POST, "/v1/tasks", Some(payload))
             }
+            "cancel_chat" => service.request(Method::POST,"/v1/chat/cancel",Some(json!({}))),
             "chat" => service.request(Method::POST, "/v1/chat", Some(payload)),
             "snapshot" | "cancel" => {
                 let id = payload["taskId"]

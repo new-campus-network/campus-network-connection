@@ -5,10 +5,24 @@ import sys
 
 
 def run(mode):
-    payload = json.loads(sys.stdin.buffer.read(65537))
-    if mode == 'speed':
+    payload = json.loads(sys.stdin.buffer.read(512001))
+    if mode == 'model':
+        from backend.deepseek import complete
+        from urllib.error import HTTPError
+        try:result=complete(payload['key'],payload['messages'],payload['tools'])
+        except HTTPError as error:result={'_provider_error':'AUTHENTICATION' if error.code in {401,403} else ('RATE_LIMITED' if error.code==429 else 'NETWORK_OR_RESPONSE')}
+    elif mode == 'speed':
         from backend.speed_tasks import measure
         result = measure(payload)
+    elif mode == 'node_probe':
+        from urllib.request import Request,build_opener,ProxyHandler
+        from urllib.parse import quote
+        url='http://127.0.0.1:'+str(int(payload['port']))+'/proxies/'+quote(payload['node'],safe='')+'/delay?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=5000'
+        request=Request(url,headers={'Authorization':'Bearer '+payload['secret']})
+        with build_opener(ProxyHandler({})).open(request,timeout=7) as response:result=json.loads(response.read(65536))
+    elif mode == 'sharing_check':
+        from backend.sharing_check import run
+        result=run(payload)
     elif mode == 'internet':
         from backend.netprobe import online
         result = online()
@@ -18,7 +32,8 @@ def run(mode):
     elif mode == 'portal_validation':
         from core import portal, auth
         status, body = auth.http_get(payload['url'], timeout=5, physical=True)
-        result = status == 200 and portal._portal_like(auth.decode_gbk(body[:131072]))
+        text=auth.decode_gbk(body[:131072]).lower()
+        result = status == 200 and any(marker in text for marker in ('dr.com','drcom','eportal'))
     elif mode == 'details':
         from backend.diagnostics import details
         result = details(payload, lambda: False)

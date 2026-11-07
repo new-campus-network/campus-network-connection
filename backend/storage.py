@@ -21,10 +21,17 @@ def user_directory():
 class Store:
     def __init__(self, path=None):
         self.lock = threading.RLock()
+        self.path = Path(path) if path else None
+        self.recovery_notice = None
+        self.backup_error = False
         if path:
             path = Path(path)
             path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path) if path else ':memory:', check_same_thread=False)
+        if path:
+            from backend.data_recovery import open_database
+            self.db, self.recovery_notice = open_database(path)
+        else:
+            self.db = sqlite3.connect(':memory:', check_same_thread=False)
         version = self.db.execute('PRAGMA user_version').fetchone()[0]
         if version > 1:
             self.db.close()
@@ -45,6 +52,8 @@ class Store:
             ''')
         if path:
             os.chmod(path, 0o600)
+        if self.recovery_notice:
+            self.set_many({'data_recovery_notice': self.recovery_notice, 'guard_wanted': False, 'cloud_consent': False})
         # A killed process cannot leave a task claiming it is still running.
         with self.lock, self.db:
             for task_id, value in self.db.execute('SELECT id,value FROM tasks').fetchall():
@@ -53,6 +62,22 @@ class Store:
                     task['state'] = 'cancelled'
                     task['nextSteps'] = ['上次运行已中断，请重新检查当前网络。']
                     self.db.execute('UPDATE tasks SET value=? WHERE id=?', (json.dumps(task, ensure_ascii=False), task_id))
+
+    def backup_now(self):
+        if self.path is None:return
+        temporary=Path(str(self.path)+'.backup.tmp')
+        destination=Path(str(self.path)+'.backup')
+        try:
+            with self.lock:
+                if self.db.in_transaction:return
+                descriptor=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600);os.close(descriptor)
+                backup=sqlite3.connect(temporary)
+                try:self.db.backup(backup)
+                finally:backup.close()
+                os.replace(temporary,destination)
+                os.chmod(destination,0o600)
+                self.backup_error=False
+        except (OSError,sqlite3.Error):self.backup_error=True
 
     def get(self, key, default=None):
         with self.lock:
@@ -63,6 +88,7 @@ class Store:
         with self.lock, self.db:
             self.db.executemany('INSERT OR REPLACE INTO settings VALUES (?,?)',
                                 [(k, json.dumps(v, ensure_ascii=False)) for k, v in values.items()])
+        self.backup_now()
 
     def profiles(self):
         with self.lock:
@@ -72,15 +98,18 @@ class Store:
         with self.lock, self.db:
             self.db.execute('INSERT OR REPLACE INTO profiles VALUES (?,?)',
                             (profile['id'], json.dumps(profile, ensure_ascii=False)))
+        self.backup_now()
 
     def import_profiles(self, profiles):
         with self.lock, self.db:
             self.db.executemany('INSERT INTO profiles VALUES (?,?)',
                                 [(p['id'], json.dumps(p, ensure_ascii=False)) for p in profiles])
+        self.backup_now()
 
     def delete_profile(self, profile_id):
         with self.lock, self.db:
             self.db.execute('DELETE FROM profiles WHERE id=?', (profile_id,))
+        self.backup_now()
 
     def task(self, task, scene):
         if not self.get('history_enabled', False):
@@ -132,6 +161,7 @@ class Store:
             self.db.execute('DELETE FROM events')
         with self.lock:
             self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        self.backup_now()
 
     def close(self):
         with self.lock:

@@ -15,13 +15,15 @@ from proxy_subscription import parse_subscription, fetch_subscription
 from shared_proxy import get_lan_ips
 from backend.sharing import InternetSharing
 
-ACTIONS = repairs.ACTIONS | {'update_apply', 'speed_test', 'campus_logout', 'tun_start', 'operation_cancel', 'engine_install', 'engine_start', 'engine_stop', 'node_switch', 'subscription_import',
+ACTIONS = repairs.ACTIONS | {'subscription_refresh', 'sharing_check', 'update_apply', 'speed_test', 'campus_logout', 'tun_start', 'operation_cancel', 'engine_install', 'engine_start', 'engine_stop', 'node_switch', 'subscription_import',
            'sharing_start', 'sharing_stop', 'sharing_approve', 'sharing_revoke', 'sharing_rotate'}
 IMPACTS = {
+    'subscription_refresh': '从受保护的原订阅地址更新；校验和保存成功前保留旧节点。',
+    'sharing_check': '用同一共享实现执行回环客户端鉴权与HTTPS出口检查，不改变外部设备授权。',
     'update_apply': '安装已经校验的更新包并退出当前应用。启动检查失败会恢复旧版，个人配置保留。',
     'speed_test': '按计划参数执行网络测速（上限200MB载荷、60秒），结果记录实际条件。',
     'campus_logout': '停止校园守护并下线当前出口的本人会话。共享同一出口的连接可能一起中断。',
-    'tun_start': '请求系统管理员授权，开启本机 TUN 自动路由及 DNS 劫持。退出或服务失联将关闭；最长12小时需重启。与已有 VPN 可能冲突。',
+    'tun_start': '请求系统管理员授权，开启本机互联网 TUN 路由，局域网直连并保留系统 DNS。退出或服务失联将关闭；最长12小时需重启。与已有 VPN 可能冲突。',
     'operation_cancel': '取消正在运行的代理操作；已完成的系统授权步骤需要等待清理。',
     'engine_install': '从官方 GitHub 下载并校验固定版本 Mihomo 引擎（GPL-3.0）。',
     'engine_start': '开启本机 HTTP/SOCKS 代理端口；仅使用主动配置该端口的应用。',
@@ -59,7 +61,7 @@ class ProxyControl:
                 'subscription': self.service.store.get('subscription_summary', {'nodes': [], 'rejected': 0}),
                 'sharing': {'running': bool(self.sharing and self.sharing.running),
                             'port': self.sharing.port if self.sharing else None,
-                            'addresses': get_lan_ips() if self.sharing else [],
+                            'addresses': [self.sharing.host] if self.sharing and self.sharing.running else [],
                             'allowed': sorted(self.sharing.allowed) if self.sharing else [],
                             'pending': sorted(self.pending),
                             'policy': 'IP逐台授权 + HTTP代理密码；撤销会断开已有连接',
@@ -72,7 +74,7 @@ class ProxyControl:
             return {'guides': []}
         import base64, io, qrcode
         guides=[]
-        for host in get_lan_ips()[:4]:
+        for host in [self.sharing.host]:
             url=f'http://{host}:{self.sharing.port}/'
             image=qrcode.make(url)
             buffer=io.BytesIO();image.save(buffer,format='PNG')
@@ -96,7 +98,7 @@ class ProxyControl:
             raise ContractError(400, 'INVALID_INPUT')
         if action in {'sharing_approve', 'sharing_revoke'}:
             address = ipaddress.ip_address(params['ip'])
-            if address.version != 4 or not address.is_private or address.is_loopback:
+            if address.version != 4 or address.is_loopback or address.is_multicast or address.is_unspecified:
                 raise ContractError(400, 'INVALID_INPUT')
         if len(self.previews) >= 32:
             del self.previews[next(iter(self.previews))]
@@ -136,7 +138,7 @@ class ProxyControl:
         action, params = request['action'], request['params']
         outcome = 'failed'
         try:
-            if action in repairs.ACTIONS | {'engine_install', 'subscription_import', 'engine_start', 'tun_start'}:
+            if action in repairs.ACTIONS | {'engine_install', 'subscription_import', 'subscription_refresh', 'node_switch', 'engine_start', 'tun_start'}:
                 self.cancel_event.clear()
                 operation = {'id': secrets.token_hex(8), 'action': action, 'state': 'running'}
                 self.operation = operation
@@ -170,10 +172,16 @@ class ProxyControl:
         finally:
             self.service.store.event(self.service.scene, 'confirmed_action', {'action': action, 'outcome': outcome, 'at': timestamp()})
 
+    def nodes(self):
+        value=__import__('json').loads(self.service.secrets.get(self.service.store.get('proxy_node_secret','proxy-nodes')) or '[]')
+        return value.get('nodes',[]) if isinstance(value,dict) else value
+
     def perform(self, action, params):
         if action == 'update_apply':
             from backend.updates import launch
             return launch(self.service)
+        if action == 'sharing_check':
+            return self.service.start_diagnosis('sharing_check', {})
         if action == 'speed_test':
             return self.service.start_diagnosis('speed', params)
         if action == 'campus_logout':
@@ -185,20 +193,34 @@ class ProxyControl:
         if action == 'engine_install':
             started = time.monotonic()
             return self.engine.install(lambda: self.cancel_event.is_set() or time.monotonic() - started > 120)
+        if action == 'subscription_refresh':
+            stored=__import__('json').loads(self.service.secrets.get(self.service.store.get('proxy_node_secret','proxy-nodes')) or '{}')
+            if not isinstance(stored,dict) or not stored.get('url'):raise ValueError('No stored subscription URL')
+            return self.perform('subscription_import',{'url':stored['url']})
         if action == 'subscription_import':
             raw = fetch_subscription(params['url'], timeout=15) if params.get('url') else params['text']
             nodes, rejected = parse_subscription(raw)
             if self.engine.running:
                 raise ContractError(409, 'ACTION_CONFLICT')
-            self.service.secrets.set('proxy-nodes', __import__('json').dumps(nodes))
-            summary = {'nodes': [{'name': n['name'], 'type': n['type']} for n in nodes], 'rejected': rejected}
-            self.service.store.set_many({'subscription_summary': summary})
+            if len(nodes)>500:raise ValueError('Subscription node limit exceeded')
+            encoded=__import__('json').dumps({'nodes':nodes,'url':params.get('url')})
+            if len(encoded.encode())>100000:raise ValueError('Subscription storage limit exceeded')
+            previous=self.service.store.get('proxy_node_secret','proxy-nodes')
+            identifier='proxy-nodes-'+secrets.token_hex(12)
+            self.service.secrets.set(identifier,encoded)
+            summary = {'nodes': [{'name': n['name'], 'type': n['type']} for n in nodes], 'rejected': rejected,'can_update':bool(params.get('url'))}
+            try:self.service.store.set_many({'subscription_summary': summary,'proxy_node_secret':identifier})
+            except Exception:
+                self.service.secrets.delete(identifier)
+                raise
+            try:self.service.secrets.delete(previous)
+            except OSError:pass
             return summary
         if action == 'tun_start':
-            nodes = __import__('json').loads(self.service.secrets.get('proxy-nodes') or '[]')
+            nodes = self.nodes()
             return self.engine.start_tun(nodes, self.cancel_event.is_set)
         if action == 'engine_start':
-            nodes = __import__('json').loads(self.service.secrets.get('proxy-nodes') or '[]')
+            nodes = self.nodes()
             self.engine.start(nodes)
             return self.engine.snapshot()
         if action == 'engine_stop':
@@ -207,7 +229,7 @@ class ProxyControl:
             self.engine.stop()
             return {'stopped': True}
         if action == 'node_switch':
-            return self.engine.switch(params['group'], params['node'])
+            return self.engine.switch(params['group'], params['node'], self.cancel_event.is_set)
         if action == 'sharing_start':
             if params.get('upstream') and not self.engine.running:
                 raise ContractError(409, 'UNSUPPORTED_CAPABILITY')
@@ -219,7 +241,9 @@ class ProxyControl:
                     if len(self.pending) < 64:
                         self.pending.add(ip)
                 return False
-            self.sharing = InternetSharing(port=params.get('port', 8080), on_ask=ask, upstream_proxy=upstream, access_password=secrets.token_urlsafe(18))
+            addresses=get_lan_ips()
+            if not addresses:raise ContractError(409,'PERMISSION_REQUIRED')
+            self.sharing = InternetSharing(host=addresses[0],port=params.get('port', 8080), on_ask=ask, upstream_proxy=upstream, access_password=secrets.token_urlsafe(18))
             if not self.sharing.start():
                 raise ContractError(409, 'ACTION_CONFLICT')
             return {'port': self.sharing.port}

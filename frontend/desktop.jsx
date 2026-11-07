@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 export const network = (operation, payload = {}) => invoke('network', { operation, payload });
 export const activeTask = task => ['queued', 'running', 'cancelling'].includes(task?.state);
 export const taskNames = { diagnose: '网络检查', speed: '测速', campus_auth: '校园认证', campus_guard: '校园守护',
-  portal_discovery: '门户发现', profile_validation: '门户与网络验证' };
+  sharing_check: '共享出口自检', portal_discovery: '门户发现', profile_validation: '门户与网络验证' };
 export const taskStates = { queued: '等待中', running: '运行中', cancelling: '正在取消', cancelled: '已取消', succeeded: '已完成', partial: '部分完成', failed: '失败' };
 export const observations = { normal: '正常', abnormal: '异常', unknown: '待检测' };
 export const guardStates = { inactive: '未启用', running: '运行中', paused: '已暂停' };
@@ -15,6 +15,7 @@ export function useDesktopNetwork(enabled) {
   const [task, setTask] = useState(null);
   const [history, setHistory] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [chatPending, setChatPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -77,7 +78,8 @@ export function useDesktopNetwork(enabled) {
   }
 
   return {
-    status, task, history, busy, error, notice,
+    status, task, history, busy, error, notice, chatPending,
+    cancelChat: async () => { try { await network('cancel_chat'); } catch (error) { setError(String(error)); } },
     blocked: !status || busy || activeTask(task),
     available: kind => capabilities.some(item => item.kind === kind && item.available),
     retry: () => run(refresh),
@@ -104,13 +106,16 @@ export function useDesktopNetwork(enabled) {
       setTask(await network('cancel', { taskId: task.taskId }));
       await refresh();
     }),
-    ask: (prompt, diagnosisRequested) => run(async () => {
-      const reply = await network('chat', { prompt, sceneRevision: status.sceneRevision, diagnosisRequested });
+    ask: (prompt, diagnosisRequested, page = 'agent') => run(async () => {
+      setChatPending(true);
+      try {
+      const reply = await network('chat', { prompt, sceneRevision: status.sceneRevision, diagnosisRequested, page, taskIds: task?.taskId ? [task.taskId] : [] });
       if (reply.taskIds.length) {
         setTask(await network('snapshot', { taskId: reply.taskIds[0] }));
         await refresh();
       }
       return reply;
+      } finally { setChatPending(false); }
     }),
     approve: request => run(async () => {
       const result = await network('confirm', request);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { network } from './desktop.jsx';
 
-export function ProxyPanel({ sceneRevision }) {
+export function ProxyPanel({ sceneRevision, onCheck }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,6 +44,8 @@ export function ProxyPanel({ sceneRevision }) {
       <label>HTTPS 订阅地址<input type="password" autoComplete="off" value={url} maxLength={2048} onChange={e => setUrl(e.target.value)}/></label>
       <label>或粘贴节点列表<textarea value={text} maxLength={50000} onChange={e => setText(e.target.value)} autoComplete="off"/></label>
       <button disabled={busy || data.engine.running || (!url && !text)} onClick={() => action('subscription_import', url ? { url } : { text })}>导入 / 更新订阅</button>
+      {data.subscription.can_update && <button disabled={busy || data.engine.running} onClick={() => action('subscription_refresh')}>从已保存地址更新订阅</button>}
+      {data.engine.recovery_required && <p role="alert">节点复测及回退未完成，请停止并重新启动代理后选择原节点：{data.engine.recovery_required.previous}</p>}
       <p>{data.subscription.nodes.length} 个节点，跳过 {data.subscription.rejected} 条不支持记录。</p>
       {data.engine.groups.map(group => <p key={group.name}><label>{group.name}<select disabled={busy} value={group.current ?? ''} onChange={e => action('node_switch', { group: group.name, node: e.target.value })}>
         {group.nodes.map(node => <option key={node}>{node}</option>)}
@@ -58,6 +60,7 @@ export function ProxyPanel({ sceneRevision }) {
         const host = typeof item === 'string' ? item : item.ip;
         return <p key={host}>HTTP {host}:{data.sharing.port} · PAC http://{host}:{data.sharing.port}/proxy.pac</p>;
       })}
+      {data.sharing.running && <button disabled={busy} onClick={onCheck}>检查共享鉴权与出口</button>}
       {data.sharing.running && <button onClick={async () => {
         try { const value = await network('sharing_guides'); setGuides(value.guides); }
         catch (error) { setError(String(error)); }

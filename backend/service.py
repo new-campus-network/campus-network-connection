@@ -205,14 +205,34 @@ class NetworkService:
         self.transition(task, "queued")
         return task
 
+    def check_sharing(self, task):
+        try:
+            result=run_worker('sharing_check',self.task_params[task['taskId']],lambda:task['state'] in TERMINAL,20)
+            with self.condition:
+                if task['state'] in TERMINAL:return
+                self.record(task,'同一共享实现的鉴权/TLS/出口自检（回环客户端）','probe','normal' if result else 'unknown')
+                task['nextSteps']=['此检查不代表第二台设备的防火墙、IP授权和代理密码已配置；请在设备上验证。']
+                self.transition(task,'succeeded' if result else 'partial')
+        except Exception:
+            with self.condition:
+                if task['state'] not in TERMINAL:
+                    task['nextSteps']=['共享出口未确认，请检查上游、校园认证和网络。']
+                    self.transition(task,'partial')
+        finally:
+            with self.condition:self.active=None;self.condition.notify_all()
+
     def start_diagnosis(self, kind="diagnose", params=None):
         if self.active is not None:
             raise ContractError(409, "ACTION_CONFLICT")
+        if kind == 'sharing_check':
+            if not self.proxy.sharing or not self.proxy.sharing.running:
+                raise ContractError(409, 'UNSUPPORTED_CAPABILITY')
+            params={'upstream':self.proxy.sharing.upstream_proxy}
         task = self.create_task(kind)
         self.task_params[task['taskId']] = params or {}
         self.active = task
         self.transition(task, "running")
-        worker = self.diagnose if kind == "diagnose" else self.measure_speed
+        worker = self.check_sharing if kind == "sharing_check" else (self.diagnose if kind == "diagnose" else self.measure_speed)
         if kind in {'portal_discovery', 'profile_validation'}:
             worker = lambda task: campus_tasks.run(self, task)
         threading.Thread(target=worker, args=(task,), daemon=True).start()
@@ -321,6 +341,14 @@ class NetworkService:
                 self.transition(task, "succeeded" if result == "normal" else "partial")
 
     def route(self, method, path, body):
+        if path == '/v1/data/restore' and method == 'POST':
+            from backend.data_recovery import prepare_restore
+            return 200, 'ExtensionResponse', prepare_restore(self, body['path'])
+        if path == '/v1/data/backup' and method == 'GET':
+            self.store.backup_now()
+            if self.store.backup_error or self.store.path is None:
+                raise ContractError(409, 'PERMISSION_REQUIRED')
+            return 200, 'ExtensionResponse', {'path': str(self.store.path)+'.backup'}
         if path == '/v1/update/stage' and method == 'POST':
             from backend.updates import stage
             return 200, 'ExtensionResponse', stage(self, body)
@@ -351,7 +379,7 @@ class NetworkService:
                      "reason": None if available else "UNSUPPORTED_CAPABILITY"}
                     for kind, available in (
                         ("diagnose", True), ("report", True),
-                        ("speed", True), ("campus_auth", self.guard_available()),
+                        ("speed", True), ("sharing_check", True), ("campus_auth", self.guard_available()),
                         ("campus_guard", self.guard_available()),
                         ("portal_discovery", self.scene == 'campus'),
                         ("profile_validation", self.scene == 'campus'),
@@ -402,7 +430,9 @@ class NetworkService:
 class LocalHandler(Handler):
     def request_schema(self, method, path):
         return {
+            ('POST', '/v1/data/restore'): 'DatabaseRestore',
             ('POST', '/v1/update/stage'): 'UpdateStage',
+            ('POST', '/v1/chat/cancel'): 'Empty',
             ('POST', '/v1/model/test'): 'Empty',
             ('PUT', '/v1/settings'): 'SettingsWrite',
             ('POST', '/v1/profiles'): 'ProfileWrite',
@@ -413,6 +443,16 @@ class LocalHandler(Handler):
         }.get((method, path))
 
     def dispatch(self, body):
+        if (self.command,self.path)==('POST','/v1/chat/cancel'):
+            event=getattr(self.server,'agent_cancel',None)
+            if event:event.set()
+            with self.server.service.condition:
+                turn=getattr(self.server,'agent_turn',None)
+                if turn:
+                    for identifier in turn.created_task_ids:
+                        self.server.service.cancel(self.server.service.tasks.get(identifier))
+                self.server.service.condition.notify_all()
+            return 200,'ExtensionResponse',{'cancelRequested':True}
         if (self.command, self.path) != ("POST", "/v1/chat"):
             try:
                 return super().dispatch(body)
@@ -422,6 +462,8 @@ class LocalHandler(Handler):
                 raise ContractError(409, 'PERMISSION_REQUIRED') from None
         if not self.server.chat_slot.acquire(blocking=False):
             raise ContractError(409, "ACTION_CONFLICT")
+        self.server.agent_cancel = threading.Event()
+        self.server.agent_turn = None
         try:
             result = chat(
                 self.server.service, body["prompt"], key=(
@@ -431,9 +473,14 @@ class LocalHandler(Handler):
                     if self.server.service.store.get('cloud_consent', False) else None
                 ),
                 diagnosis_requested=body["diagnosisRequested"], scene_revision=body["sceneRevision"],
+                cancelled=self.server.agent_cancel.is_set,
+                on_turn=lambda turn:setattr(self.server,"agent_turn",turn),
+                task_ids=body.get('taskIds',()),page_context=body.get('page','agent'),
+                disabled_reason='CONSENT_REQUIRED' if not self.server.service.store.get('cloud_consent',False) else 'NOT_CONFIGURED',
             )
             return 200, "ChatResponse", result
         finally:
+            self.server.agent_turn=None
             self.server.chat_slot.release()
 
 
@@ -493,6 +540,8 @@ def main(*, watch_parent=False):
         monitor = Monitor(server.service)
         monitor.start()
         server.chat_slot = threading.Lock()
+        server.agent_cancel = threading.Event()
+        server.agent_turn = None
         server.model_key = os.environ.pop("DEEPSEEK_API_KEY", None)
         parent_token = os.environ.pop("CNM_SESSION_TOKEN", None)
         server.token = parent_token or secrets.token_urlsafe(32)

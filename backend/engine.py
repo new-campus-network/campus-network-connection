@@ -46,6 +46,7 @@ class Engine:
         self.lease = self.directory / 'lease'
         self.stop_file = self.directory / 'stop'
         self.elevated = False
+        self.recovery_required = None
         self.client = build_opener(ProxyHandler({}))
 
     def install(self, cancelled=lambda: False):
@@ -202,13 +203,13 @@ class Engine:
                           data=json.dumps(body).encode() if body is not None else None,
                           method=method, headers={'Authorization': 'Bearer ' + self.secret,
                                                   'Content-Type': 'application/json'})
-        with self.client.open(request, timeout=8) as response:
+        with self.client.open(request, timeout=8 if '/delay?' in path else 1) as response:
             payload = response.read(2_000_000)
             return json.loads(payload) if payload else {}
 
     def snapshot(self):
         result = {'installed': self.installed(), 'running': self.running, 'version': VERSION,
-                  'port': self.port if self.running else None, 'scope': '本机 TUN（自动路由与 DNS 劫持）' if self.elevated and self.running else '本机 HTTP/SOCKS 端口', 'groups': []}
+                  'port': self.port if self.running else None, 'scope': '本机 TUN（互联网路由；局域网直连）' if self.elevated and self.running else '本机 HTTP/SOCKS 端口', 'groups': [], 'recovery_required':self.recovery_required}
         if self.running:
             values = self.request('GET', '/proxies').get('proxies', {})
             result['groups'] = [{'name': name, 'current': value.get('now'), 'nodes': value['all']}
@@ -216,19 +217,24 @@ class Engine:
             result['tun_enabled'] = self.request('GET', '/configs').get('tun', {}).get('enable', False)
         return result
 
-    def switch(self, group, node):
+    def switch(self, group, node, cancelled=lambda:False):
         state = self.request('GET', '/proxies')['proxies']
         if group not in state or node not in state[group].get('all', []):
             raise ContractError(400, 'INVALID_INPUT')
         original = state[group].get('now')
         path = '/proxies/' + quote(group, safe='')
+        if cancelled():raise InterruptedError
         self.request('PUT', path, {'name': node})
         try:
-            sample = self.request('GET', '/proxies/' + quote(node, safe='') + '/delay?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=5000')
+            from backend.process import run_worker
+            sample = run_worker('node_probe', {'port':self.controller,'secret':self.secret,'node':node}, cancelled, 8)
             if not sample.get('delay'):
                 raise RuntimeError('Node check failed')
             return sample
         except Exception:
             if original:
-                self.request('PUT', path, {'name': original})
+                try:self.request('PUT', path, {'name': original})
+                except Exception:
+                    self.recovery_required={'group':group,'previous':original}
+                    raise RuntimeError('Node check and rollback failed; restart the proxy') from None
             raise

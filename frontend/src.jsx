@@ -270,7 +270,8 @@ function App({ desktop }) {
         <div hidden={page !== 'agent'}><AgentChat
           key={desktop ? live.status.sceneRevision : scene}
           live={desktop ? live : null}
-          liveTask={diagnosis}
+          liveTask={desktop ? live.task : null}
+          pageContext={pages.find(([,label]) => label === agentSource)?.[0] || 'agent'}
           context={[campus ? '校园网络' : '家庭网络', agentSource].filter(Boolean).join(' · ')}
           latestResult={latestCheck && resultLabel(latestCheck)}
           task={task && {
@@ -284,13 +285,14 @@ function App({ desktop }) {
           onCancel={cancel}
           onSettings={() => setPage('settings')}
         /></div>
-        {desktop && page === 'settings' && <SettingsPanel/>}
+        {desktop && page === 'settings' && <SettingsPanel onRefresh={live.retry}/>}
         {desktop && page === 'diagnosis' && <DiagnosisOptions key={scene} campus={campus} live={live}/>}
         {desktop && page === 'speed' && <SpeedOptions live={live}/>}
         {desktop && page === 'history' && <HistoryPanel scene={scene}/>}
         {desktop && page === 'campus' && <CampusSessions sceneRevision={live.status?.sceneRevision}/> }
         {desktop && page === 'diagnosis' && <RepairPanel sceneRevision={live.status?.sceneRevision} retest={() => live.start('diagnose')}/> }
-        {desktop && page === 'proxy' && <ProxyPanel sceneRevision={live.status?.sceneRevision}/> }
+        {desktop && page === 'proxy' && live.task?.kind === 'sharing_check' && <TaskEvidence task={live.task}><button disabled={live.busy || !activeTask(live.task)} onClick={live.cancel}>取消自检</button></TaskEvidence>}
+        {desktop && page === 'proxy' && <ProxyPanel sceneRevision={live.status?.sceneRevision} onCheck={() => live.start('sharing_check')}/> }
         {(!desktop || !['proxy', 'settings', 'history', 'campus', 'diagnosis', 'speed'].includes(page)) && <FeatureSections page={page} campus={campus} desktop={desktop}/>}
         </>}
         <footer><span><ShieldCheck size={15}/> {desktop ? '本机服务 · 实时检测' : '演示模式 · 使用模拟数据'}</span><span>{desktop ? '桌面联调' : '桌面界面 · 评审版'}</span></footer>

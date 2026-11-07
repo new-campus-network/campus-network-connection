@@ -67,6 +67,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: 释放专用构建机的无关工具空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
       - name: 组装打包目录 (UI + foreground service + core)
         run: |
           mkdir -p build_mobile
@@ -139,7 +145,13 @@ jobs:
 
       - name: 构建 Android API 36 debug APK
         working-directory: build_mobile
-        run: buildozer android debug
+        run: |
+          if ! buildozer android debug > android-build.log 2>&1; then
+            tail -n 200 android-build.log
+            exit 1
+          fi
+          tail -n 25 android-build.log
+          gzip android-build.log
 
       - name: 校验 APK 中的前台服务声明
         run: |
@@ -236,6 +248,11 @@ jobs:
           cp "$apk" "$release_apk"
           python scripts/make_checksum.py "$release_apk"
 
+      - name: 在模拟器启动前释放已完成的跨编译中间文件
+        run: |
+          rm -rf build_mobile/.buildozer/android/platform/build-*
+          df -h /
+
       - name: 启用 GitHub runner 的 KVM 权限
         run: |
           set -euxo pipefail
@@ -284,4 +301,5 @@ jobs:
           path: |
             build_mobile/emulator-logcat.txt
             build_mobile/emulator-screen.png
+            build_mobile/android-build.log.gz
           if-no-files-found: ignore

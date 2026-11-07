@@ -16,6 +16,7 @@ class Monitor:
 
     def run(self):
         state = None
+        backup_at = time.monotonic()+600
         next_probe = time.monotonic() + 60
         previous = time.monotonic()
         previous_wall = time.time()
@@ -25,6 +26,9 @@ class Monitor:
             if gap > 25:
                 self.service.store.event(self.service.scene, 'monitoring_gap',
                                          {'seconds': round(gap)})
+            if current >= backup_at:
+                self.service.store.backup_now()
+                backup_at=current+600
             previous = current
             previous_wall = time.time()
             with self.service.condition:

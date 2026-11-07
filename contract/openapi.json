@@ -962,6 +962,74 @@
           }
         }
       }
+    },
+    "/v1/data/backup": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/DatabaseRestore"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat/cancel": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/Empty"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "security": [

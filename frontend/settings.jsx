@@ -13,7 +13,7 @@ function useResource(operation, refreshKey = '') {
   return { data, setData, error, setError };
 }
 
-export function SettingsPanel() {
+export function SettingsPanel({ onRefresh }) {
   const { data, setData, error, setError } = useResource('settings');
   const [key, setKey] = useState('');
   const [checksum, setChecksum] = useState('');
@@ -67,6 +67,20 @@ export function SettingsPanel() {
         catch (error) { setError(String(error)); }
         finally { setBusy(false); }
       }}>测试模型连接（不上传检测记录）</button>
+      <h3>数据备份与恢复</h3>
+      <p>备份包含本机档案与受保护配置。凭据依赖原系统用户的钥匙串 / DPAPI，请保存在可信位置。</p>
+      {data.recovery_notice && <p role="alert">{data.recovery_notice}</p>}
+      {data.backup_warning && <p role="alert">自动备份未更新，请检查磁盘空间和数据目录权限。</p>}
+      <button disabled={busy} onClick={async () => {
+        setBusy(true);setError('');
+        try { const result=await network('export_data_backup');setNotice(result.saved ? '数据备份已保存。' : '已取消保存。'); }
+        catch(error) {setError(String(error));}finally {setBusy(false);}
+      }}>导出本机数据备份</button>
+      <button disabled={busy} onClick={async () => {
+        setBusy(true);setError('');
+        try { const result=await network('restore_data_backup');if(result?.restored) {await onRefresh?.();setData(await network('settings'));setNotice('备份已恢复。');} }
+        catch(error) {setError(String(error));}finally {setBusy(false);}
+      }}>选择备份并恢复</button>
       <h3>记录与运行</h3>
       {[
         ['history_enabled', '记录检查历史与网络事件（默认保留 7 天）'],
@@ -114,6 +128,7 @@ export function ProfilesPanel({ onChange, onTask }) {
   }
   return <section className="panel">
     <h2>校园档案</h2>
+    <p>认证地址只保存主机与路径，查询串和会话参数不会保留；未知门户可使用官方页面人工认证。</p>
     {data?.profiles.map(profile => <div className="step" key={profile.id}>
       <strong>{profile.name}{data.activeProfile === profile.id ? ' · 当前' : ''}</strong>
       <button disabled={busy} onClick={() => setForm({ ...emptyProfile, ...profile, password: '' })}>编辑</button>

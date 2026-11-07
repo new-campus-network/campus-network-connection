@@ -2,6 +2,7 @@
 
 import json
 import ssl
+import time
 from urllib.error import URLError, HTTPError
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
@@ -53,20 +54,34 @@ def expanded_schema(value):
     return value
 
 
-def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), scene_revision=None):
+def model_completion(key, messages, tools, cancelled, timeout):
+    from backend.process import run_worker
+    return run_worker('model', {'key':key, 'messages':messages, 'tools':tools}, cancelled, timeout)
+
+
+def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), scene_revision=None,
+         cancelled=lambda:False, on_turn=None, page_context="agent", disabled_reason="NOT_CONFIGURED"):
     with service.condition:
         if scene_revision is not None:
             service.check_revision(scene_revision)
         turn = AgentTurn(service, diagnosis_requested=diagnosis_requested, task_ids=task_ids)
+    if on_turn: on_turn(turn)
+    deadline=time.monotonic()+60
     status = turn.call("read_status", {})
     evidence_ids = set()
+    safe_prompt=redact(prompt)
+    known=[key or '']
+    if service.guard:known.append(service.guard.profile.get('password',''))
+    for value in known:
+        if len(value)>=4:safe_prompt=safe_prompt.replace(value,'[REDACTED]')
+    provider_error=disabled_reason
     messages = [
         {"role": "system", "content": (
             "你是本机网络助手。先用工具获取状态。用户授权检测时可发起诊断并读取证据。"
             "使用证据 ID 引用检测，区分观察与推测。只有应用本身可以执行修复。"
-            f"当前 sceneRevision 为 {status['sceneRevision']}。"
+            f"当前 sceneRevision 为 {status['sceneRevision']}；页面 {page_context}。"
         )},
-        {"role": "user", "content": redact(prompt)},
+        {"role": "user", "content": safe_prompt},
     ]
     catalog = json.loads((ROOT / "agent-tools.json").read_text(encoding="utf-8"))
     tools = [
@@ -80,7 +95,10 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
     if key:
         try:
             for _ in range(6):
-                message = complete(key, messages, tools)
+                if cancelled() or time.monotonic() >= deadline:break
+                message = model_completion(key, messages, tools, cancelled, min(20, max(.1,deadline-time.monotonic())))
+                if message.get('_provider_error'):
+                    provider_error=message['_provider_error'];break
                 calls = message.get("tool_calls") or []
                 if not calls:
                     answer = message.get("content")
@@ -100,8 +118,8 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
                             with service.condition:
                                 service.condition.wait_for(
                                     lambda: service.revision != turn.revision
-                                    or service.get_task(task_id)["state"] in TERMINAL,
-                                    timeout=16,
+                                    or cancelled() or service.get_task(task_id)["state"] in TERMINAL,
+                                    timeout=min(16,max(0,deadline-time.monotonic())),
                                 )
                             result = turn.call("read_task_evidence", {"taskId": task_id})
                         evidence_ids.update(item["evidenceId"] for item in result.get("evidence", []))
@@ -111,8 +129,12 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
                         result = {"error": "INVALID_INPUT"}
                     messages.append({"role": "tool", "tool_call_id": call["id"],
                                      "content": json.dumps(redact_value(result), ensure_ascii=False)})
-        except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
+        except InterruptedError:
             pass
+        except (URLError, TimeoutError, RuntimeError, ValueError, KeyError, IndexError, TypeError):
+            provider_error='NETWORK_OR_RESPONSE'
+    if cancelled():
+        return {'text':'本轮助手任务已取消。','source':'local','evidenceIds':[],'taskIds':[],'proposals':[]}
     status = turn.call("read_status", {})
     if turn.diagnosis_requested:
         turn.call("start_light_diagnosis", {
@@ -120,7 +142,8 @@ def chat(service, prompt, *, key=None, diagnosis_requested=False, task_ids=(), s
         })
     summary = {"unknown": "当前网络状态尚未检测。", "normal": "最近一次外网检测正常。",
                "abnormal": "最近一次外网检测异常。"}
-    return {"text": "模型暂不可用。" + summary[status["connection"]], "source": "local",
+    reasons={'NOT_CONFIGURED':'当前使用本地助手，尚未配置可用模型。','CONSENT_REQUIRED':'云端发送已关闭，当前使用本地助手。','AUTHENTICATION':'模型鉴权失败，请检查密钥。','RATE_LIMITED':'模型服务限流，请稍后重试。','NETWORK_OR_RESPONSE':'模型连接或响应失败，已切换本地助手。'}
+    return {"text": reasons.get(provider_error,'模型暂不可用。') + summary[status["connection"]], "source": "local",
             "evidenceIds": sorted(evidence_ids), "taskIds": sorted(turn.task_ids), "proposals": turn.proposals}
 
 

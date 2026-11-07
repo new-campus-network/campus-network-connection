@@ -40,6 +40,7 @@ def migrate(service, source=None):
             continue
         identifier = hashlib.sha256((str(source.resolve()) + ':' + str(index)).encode()).hexdigest()[:24]
         profile = {k: str(row.get(k, ''))[:512] for k in ('name', 'ssid', 'gateway', 'username', 'auth_url', 'login_type')}
+        profile['auth_url']=parsed._replace(query='',fragment='').geturl()
         profile.update(id=identifier, validated=False, allow_http=False)
         password = row.get('password', '')
         if row.get('password_store') == 'keychain':

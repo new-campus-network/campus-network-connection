@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "校园网连接管家",
-  "short_name": "校园网管家",
+  "name": "个人网络助手",
+  "short_name": "网络助手",
   "description": "校园网工具下载入口与离线使用指南",
   "lang": "zh-CN",
   "start_url": "./",
@@ -9,8 +9,11 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f7f8f4",
-  "theme_color": "#f7f8f4",
-  "categories": ["utilities", "education"],
+  "theme_color": "#123e42",
+  "categories": [
+    "utilities",
+    "education"
+  ],
   "icons": [
     {
       "src": "./icons/campusnet-192.png",

@@ -2,7 +2,7 @@
 
 import json
 import secrets
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from backend.campus import CampusGuard
 from contract.mock import ContractError
@@ -17,6 +17,8 @@ DEFAULTS = {
 def snapshot(service):
     result = {k: service.store.get(k, v) for k, v in DEFAULTS.items()}
     result['model_key_configured'] = service.store.get('model_key_configured', False)
+    result['recovery_notice'] = service.store.recovery_notice or service.store.get('data_recovery_notice')
+    result['backup_warning'] = service.store.backup_error
     result['active_profile'] = service.store.get('active_profile')
     return result
 
@@ -34,10 +36,23 @@ def active_guard(service):
     return CampusGuard(loaded) if CampusGuard.supports(loaded, loaded.get('allow_http', False)) else None
 
 
+def profile_url(value, optional=False):
+    if not value and optional:return ''
+    if any(ord(char)<32 for char in value):raise ContractError(400,'INVALID_INPUT')
+    parsed=urlsplit(value)
+    if parsed.scheme not in {'http','https'} or not parsed.hostname or parsed.username or parsed.password:
+        raise ContractError(400,'INVALID_INPUT')
+    try:parsed.port
+    except ValueError:raise ContractError(400,'INVALID_INPUT') from None
+    return urlunsplit((parsed.scheme,parsed.netloc,parsed.path,'',''))
+
+
 def save_profile(service, body):
     profile_id = body.get('id') or secrets.token_hex(12)
     existing = next((p for p in service.store.profiles() if p['id'] == profile_id), {})
     profile = {**existing, **body, 'id': profile_id}
+    for field in ('auth_url','official_url','selfservice_url'):
+        if field in profile:profile[field]=profile_url(profile[field],optional=field!='auth_url')
     password = profile.pop('password', None)
     url = urlsplit(profile['auth_url'])
     if url.scheme not in {'http', 'https'} or not url.hostname or url.username or url.password or url.fragment:
@@ -64,6 +79,8 @@ def routes(service, method, path, body):
         imported = []
         for item in body['profiles']:
             item = {k: v for k, v in item.items() if k not in {'id', 'validated', 'password'}}
+            for field in ('auth_url','official_url','selfservice_url'):
+                if field in item:item[field]=profile_url(item[field],optional=field!='auth_url')
             url = urlsplit(item['auth_url'])
             if url.scheme not in {'http', 'https'} or not url.hostname or url.username or url.password or url.fragment:
                 raise ContractError(400, 'INVALID_INPUT')

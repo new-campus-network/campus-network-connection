@@ -3,6 +3,8 @@ import base64
 import hmac
 import ipaddress
 import socket
+import threading
+import time
 from urllib.parse import urlsplit
 
 from shared_proxy import SharedProxy
@@ -13,16 +15,54 @@ class InternetSharing(SharedProxy):
     def __init__(self, *args, access_password='', **kwargs):
         super().__init__(*args, **kwargs)
         self.access_password=access_password
+        self.generation=0
+        self.session=threading.local()
+
+    def start(self):
+        if self.running:return True
+        self.generation+=1
+        return super().start()
+
+    def stop(self):
+        self.generation+=1
+        self._running=False
+        if self._listener:
+            try:self._listener.close()
+            except OSError:pass
+        with self._connections_lock:connections=list(self._connections)
+        for connection in connections:
+            try:connection.shutdown(socket.SHUT_RDWR)
+            except OSError:pass
+            connection.close()
+        deadline=time.monotonic()+1
+        for worker in self._threads[:]:
+            worker.join(max(0,min(.1,deadline-time.monotonic())))
+        self._threads=[]
+
+    def _accept_loop(self):
+        listener=self._listener
+        while self.running and self._listener is listener:
+            try:
+                client,address=listener.accept()
+                worker=threading.Thread(target=self._handle,args=(client,address[0]),daemon=True)
+                worker.start()
+                self._threads=[item for item in self._threads if item.is_alive()]+[worker]
+            except socket.timeout:continue
+            except OSError:break
 
     def _connect(self, host, port, timeout=10):
         # Resolve once and pin the validated address, including when using the local upstream.
         addresses=socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)
         if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
             raise PermissionError('Local and private management targets are not shared')
+        if not self.running or getattr(self.session,'generation',self.generation)!=self.generation:
+            raise OSError('Sharing session ended')
         address=addresses[0][4][0]
+        if any(item[4][0] in self._my_ips for item in addresses):raise PermissionError('Local target blocked')
         return super()._connect(address,port,timeout)
 
     def _handle(self, client, client_ip):
+        self.session.generation=self.generation
         with self._connections_lock:
             if len(self._connections) >= 64:
                 client.close()
