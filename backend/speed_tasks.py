@@ -38,7 +38,7 @@ def measure(params):
         while not stop.is_set():
             try:
                 sample = speed._curl_speed_request(server + '/__down?bytes=0',
-                                                   physical=params.get('path') == 'physical', timeout=3, follow_redirects=False, max_download=1024)
+                                                   physical=params.get('path') == 'physical', timeout=3, follow_redirects=False, max_download=1024, proxy_url=params.get("proxy_url"))
                 loaded.append(speed._latency_from_timing(sample))
                 loaded_bytes.append(sample['downloaded'])
             except Exception:
@@ -57,7 +57,7 @@ def measure(params):
     try:
         result = speed.run_speed_test(path=params.get('path', 'current'),
                                       download_bytes=int(budget * .70), upload_bytes=int(budget * .15),
-                                      server=server, progress=progress, follow_redirects=False)
+                                      server=server, progress=progress, follow_redirects=False, proxy_url=params.get("proxy_url"))
     finally:
         stop.set()
         if load_thread:
@@ -69,6 +69,7 @@ def measure(params):
     result['conditions'] = {
         'node': parsed.hostname, 'path': params.get('path', 'current'),
         'location': params.get('location', ''), 'budget_bytes': budget,
+        'proxy_node': params.get('proxy_node'),
         'protocol': 'HTTPS payload', 'payload_bytes': int(result.get('payload_bytes', 0) + sum(loaded_bytes)),
         'packet_protocol': 'ICMP', 'packet_samples': ping['samples'], 'packet_target': '1.1.1.1',
         'latency_method': 'curl TCP/TLS timings', 'loaded_samples': len(loaded),

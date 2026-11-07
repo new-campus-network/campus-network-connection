@@ -38,7 +38,7 @@ export function SpeedOptions({ live }) {
       <label>测速节点<input type="url" required value={server} onChange={event => setServer(event.target.value)} maxLength={2048}/></label>
       <p>默认使用 Cloudflare 自动路由节点。也可填写你获准使用的兼容 /__down 和 /__up 协议的公开节点。</p>
       <label>测试路径<select value={path} onChange={event => setPath(event.target.value)}>
-        <option value="current">当前系统路径</option><option value="physical">物理网卡直连（macOS）</option>
+        <option value="current">当前系统路径</option><option value="physical">物理网卡直连（macOS）</option><option value="proxy">本机代理端口（需要先启动代理）</option>
       </select></label>
       <label>流量预算<select value={budget} onChange={event => setBudget(Number(event.target.value))}>
         {[2000000, 15000000, 60000000, 190000000].map(bytes => <option key={bytes} value={bytes}>{bytes / 1000000} MB</option>)}
@@ -49,7 +49,7 @@ export function SpeedOptions({ live }) {
         同意本次测速流量，最长运行 60 秒，可随时取消</label></p>
       <button disabled={live.blocked || !consent}>按以上条件测速</button>
     </form>
-    <p>丢包使用固定目标 1.1.1.1 的 10 个 ICMP 样本；网络不允许 ICMP 时请结合其他证据判断。负载延迟采用 TCP/TLS 计时。</p>
+    <p>丢包使用固定目标 1.1.1.1 的 10 个 ICMP 样本；ICMP 走系统路由，不通过 HTTP 代理；网络不允许 ICMP 时请结合其他证据判断。负载延迟采用 TCP/TLS 计时。</p>
   </section>;
 }
 

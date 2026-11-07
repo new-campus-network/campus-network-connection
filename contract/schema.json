@@ -321,7 +321,8 @@
                   "type": "string",
                   "enum": [
                     "current",
-                    "physical"
+                    "physical",
+                    "proxy"
                   ]
                 },
                 "budget_bytes": {
@@ -1044,7 +1045,8 @@
                   "type": "string",
                   "enum": [
                     "current",
-                    "physical"
+                    "physical",
+                    "proxy"
                   ]
                 },
                 "budget_bytes": {
@@ -2456,7 +2458,8 @@
                   "type": "string",
                   "enum": [
                     "current",
-                    "physical"
+                    "physical",
+                    "proxy"
                   ]
                 },
                 "budget_bytes": {

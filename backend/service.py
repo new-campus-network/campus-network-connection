@@ -228,6 +228,10 @@ class NetworkService:
             if not self.proxy.sharing or not self.proxy.sharing.running:
                 raise ContractError(409, 'UNSUPPORTED_CAPABILITY')
             params={'upstream':self.proxy.sharing.upstream_proxy}
+        if kind == 'speed' and (params or {}).get('path') == 'proxy':
+            if not self.proxy.engine.running or not self.proxy.engine.port:
+                raise ContractError(409,'UNSUPPORTED_CAPABILITY')
+            params=dict(params,proxy_url='http://127.0.0.1:'+str(self.proxy.engine.port))
         task = self.create_task(kind)
         self.task_params[task['taskId']] = params or {}
         self.active = task

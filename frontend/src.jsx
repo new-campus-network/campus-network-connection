@@ -295,7 +295,7 @@ function App({ desktop }) {
         {desktop && page === 'proxy' && <ProxyPanel sceneRevision={live.status?.sceneRevision} onCheck={() => live.start('sharing_check')}/> }
         {(!desktop || !['proxy', 'settings', 'history', 'campus', 'diagnosis', 'speed'].includes(page)) && <FeatureSections page={page} campus={campus} desktop={desktop}/>}
         </>}
-        <footer><span><ShieldCheck size={15}/> {desktop ? '本机服务 · 实时检测' : '演示模式 · 使用模拟数据'}</span><span>{desktop ? '桌面联调' : '桌面界面 · 评审版'}</span></footer>
+        <footer><span><ShieldCheck size={15}/> {desktop ? '本机服务 · 实时检测' : '演示模式 · 使用模拟数据'}</span><span>{desktop ? '个人网络助手' : '桌面界面 · 评审版'}</span></footer>
       </div>
     </main>
   </div>;

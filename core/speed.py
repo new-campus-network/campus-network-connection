@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 """测速与网络质量评分 (自 keepalive_core.py 拆分, 跨模块调用一律 模块.名字 风格)"""
-from core.common import *  # noqa: F401,F403
+import os
+import subprocess
+import concurrent.futures
 from core import common  # noqa: F401
 from core import netinfo  # noqa: F401
 
 __all__ = ['_curl_speed_request', '_latency_from_timing', 'score_speed_quality', 'run_speed_test']
 
 def _curl_speed_request(url, method="GET", upload_bytes=0, physical=False, timeout=20,
-                        allow_timed_sample=False, follow_redirects=True, max_download=None):
+                        allow_timed_sample=False, follow_redirects=True, max_download=None, proxy_url=None):
     """执行一次有限流量的 curl 测量，返回 curl 的结构化计时字段。"""
     curl = "/usr/bin/curl" if common.IS_MACOS else "curl.exe"
     command = [curl, "--silent", "--show-error", "--max-time", str(timeout),
@@ -22,6 +24,8 @@ def _curl_speed_request(url, method="GET", upload_bytes=0, physical=False, timeo
         if not interface:
             raise RuntimeError("未找到可用的物理网卡")
         command.extend(["--noproxy", "*", "--interface", interface])
+    if proxy_url:
+        command.extend(["--proxy", proxy_url, "--noproxy", ""])
     payload = None
     if method == "POST":
         command.extend(["--request", "POST", "--header", "Content-Type: application/octet-stream",
@@ -30,7 +34,7 @@ def _curl_speed_request(url, method="GET", upload_bytes=0, physical=False, timeo
     command.append(url)
     kwargs = {"input": payload, "capture_output": True, "timeout": timeout + 3}
     if common.IS_WINDOWS:
-        kwargs["creationflags"] = _NO_WINDOW
+        kwargs["creationflags"] = common._NO_WINDOW
     result = subprocess.run(command, **kwargs)
     parts = result.stdout.decode("ascii", errors="replace").strip().split("\t")
     timed_sample = False
@@ -90,11 +94,14 @@ def score_speed_quality(latency_ms, jitter_ms, download_mbps, upload_mbps, succe
 
 
 def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000, progress=None,
-                   server="https://speed.cloudflare.com", follow_redirects=True):
+                   server="https://speed.cloudflare.com", follow_redirects=True, proxy_url=None):
     """限流量测速。path=current 测当前/VPN路径，physical 在 macOS 上绑定物理网卡绕过 VPN。"""
-    if path not in ("current", "physical"):
+    if path not in ("current", "physical", "proxy"):
         raise ValueError("未知测速路径")
     physical = path == "physical"
+    if path == "proxy" and not proxy_url:
+        raise RuntimeError("本机代理未运行")
+    request_options = {"proxy_url": proxy_url} if path == "proxy" else {}
     if physical and not common.IS_MACOS:
         raise RuntimeError("绕过 VPN 的物理路径测速当前仅支持 macOS")
     notify = progress or (lambda _text: None)
@@ -106,7 +113,7 @@ def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000
     def latency_probe(index):
         try:
             return _curl_speed_request("%s/__down?bytes=0&r=%d" % (base, index),
-                                       physical=physical, timeout=8, follow_redirects=follow_redirects, max_download=1024)
+                                       physical=physical, timeout=8, follow_redirects=follow_redirects, max_download=1024, **request_options)
         except Exception:
             return None
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
@@ -119,10 +126,10 @@ def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000
         raise RuntimeError("延迟探测成功次数不足")
     notify("正在测量下载速度（约 %.0f MB）…" % (download_bytes / 1000000.0))
     down = _curl_speed_request("%s/__down?bytes=%d" % (base, download_bytes),
-                               physical=physical, timeout=25, allow_timed_sample=True, follow_redirects=follow_redirects, max_download=download_bytes)
+                               physical=physical, timeout=25, allow_timed_sample=True, follow_redirects=follow_redirects, max_download=download_bytes, **request_options)
     notify("正在测量上传速度（约 %.0f MB）…" % (upload_bytes / 1000000.0))
     up = _curl_speed_request("%s/__up" % base, method="POST", upload_bytes=upload_bytes,
-                             physical=physical, timeout=25, allow_timed_sample=True, follow_redirects=follow_redirects, max_download=4096)
+                             physical=physical, timeout=25, allow_timed_sample=True, follow_redirects=follow_redirects, max_download=4096, **request_options)
     down_mbps = (down["downloaded"] * 8.0 / 1000000.0) / max(down["total"], 0.001)
     up_mbps = (up["uploaded"] * 8.0 / 1000000.0) / max(up["total"], 0.001)
     latency_median = sorted(latency)[len(latency) // 2]
@@ -131,7 +138,7 @@ def run_speed_test(path="current", download_bytes=10000000, upload_bytes=2000000
     score, grade = score_speed_quality(latency_median, jitter, down_mbps, up_mbps, success_rate)
     return {
         "path": path,
-        "path_label": ("未经过 VPN（直连网络）" if physical else
+        "path_label": ("本机代理端口" if path == "proxy" else "未经过 VPN（直连网络）" if physical else
                        "当前系统路径（%s）" % ("经过 VPN" if netinfo.vpn_active() else "未检测到 VPN")),
         "interface": netinfo.get_physical_interface() if physical else "",
         "latency_ms": latency_median,
