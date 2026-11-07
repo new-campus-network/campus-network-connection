@@ -50,8 +50,11 @@ class RepairJourneyTests(unittest.TestCase):
         self.baseline()
         row=self.service.repair_journeys[self.operation['id']]
         body={'operationId':row['id'],'sceneRevision':self.service.revision}
-        with patch('backend.repairs.inspect',return_value=dict(self.bound,gateway='192.168.2.1')):
-            with self.assertRaises(ContractError):journeys.retest(self.service,body)
+        with patch('backend.service.run_worker',return_value=dict(self.bound,gateway='192.168.2.1')),patch('backend.service.internet_probe') as external:
+            with self.service.condition:
+                task=journeys.retest(self.service,body)
+                self.service.condition.wait_for(lambda:task['state'] in {'succeeded','partial','failed'},timeout=2)
+            self.assertEqual(task['state'],'partial');external.assert_not_called()
         row['actionState']='running'
         with self.assertRaises(ContractError):journeys.retest(self.service,body)
 
@@ -60,3 +63,25 @@ class RepairJourneyTests(unittest.TestCase):
         self.service.repair_journeys[self.operation['id']]['actionState']='failed'
         self.finish()
         self.assertEqual(journeys.rows(self.service)[0]['assessment'],'normal_action_unconfirmed')
+
+    def test_incomplete_operation_blocks_new_probe_and_old_optout_never_backfills(self):
+        self.service.proxy.operation={'id':'b'*16,'state':'running'}
+        with self.assertRaises(ContractError):self.service.start_diagnosis()
+        self.service.proxy.operation=None
+        self.service.store.set_many({'history_enabled':False})
+        self.baseline()
+        self.service.store.set_many({'history_enabled':True})
+        self.finish()
+        self.assertFalse(any(event['category']=='repair_journey' for event in self.service.store.timeline()))
+
+    def test_malformed_history_is_ignored_and_interrupted_actions_are_not_resumed(self):
+        self.baseline()
+        row=dict(self.service.repair_journeys[self.operation['id']])
+        damaged=dict(row,assessment={})
+        interrupted=dict(row,actionState='running',assessment='awaiting_action')
+        with patch.object(self.service.store,'timeline',return_value=[{'category':'repair_journey','details':damaged}]):
+            self.assertEqual(journeys.load(self.service),{})
+        with patch.object(self.service.store,'timeline',return_value=[{'category':'repair_journey','details':interrupted}]):
+            restored=journeys.load(self.service)
+            self.assertEqual(restored[row['id']]['actionState'],'failed')
+            self.assertEqual(restored[row['id']]['assessment'],'action_failed')

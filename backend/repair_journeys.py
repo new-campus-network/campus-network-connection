@@ -18,21 +18,37 @@ def rows(service):
 
 
 def persist(service,row):
+    if row.get('_historyEligible',True) is not True:return
     service.store.event(row['scene'],'repair_journey',dict(row))
 
 
 def load(service):
+    import re
     result={}
-    for event in reversed(service.store.timeline()):
-        if event['category']=='repair_journey':
-            row=event['details'];result[row['id']]=row
+    try:events=service.store.timeline()
+    except (ValueError,TypeError,KeyError):
+        service.store.recovery_notice='部分历史记录格式无效，原数据已保留；可使用备份恢复。'
+        return result
+    for event in reversed(events):
+        if event['category']!='repair_journey':continue
+        row=event['details']
+        if not isinstance(row,dict):continue
+        required={'id','action','scene','revision','networkRef','gatewayRef','interface','beforeTaskId','beforeEvidence','afterTaskId','assessment','actionState'}
+        if not required<=row.keys() or not isinstance(row['id'],str) or not re.fullmatch('[a-f0-9]{16}',row['id']):continue
+        if any(not isinstance(row[key],str) for key in ('action','scene','assessment','actionState','networkRef','gatewayRef')):continue
+        if any(value is not None and not isinstance(value,str) for value in (row['beforeTaskId'],row['afterTaskId'])):continue
+        if row['actionState'] not in {'running','succeeded','failed','cancelled'}:continue
+        if row['action'] not in repairs.ACTIONS or row['scene'] not in {'home','campus','unselected'} or row['assessment'] not in LABELS:continue
+        if not isinstance(row['beforeEvidence'],list) or any(not isinstance(item,dict) or not {'targetLabel','result'}<=item.keys() for item in row['beforeEvidence']):continue
+        if row['actionState']=='running':row=dict(row,actionState='failed',assessment='action_failed')
+        result[row['id']]=row
     return result
 
 
 def begin(service,operation,bound):
     candidates=[task for task in service.tasks.values() if task['scene']==service.scene and task['kind']=='diagnose' and task['state'] in {'succeeded','partial'}]
     before=candidates[-1] if candidates else None
-    row={'id':operation['id'],'action':operation['action'],'scene':service.scene,'revision':service.revision,
+    row={'_historyEligible':bool(service.store.get('history_enabled',False)),'id':operation['id'],'action':operation['action'],'scene':service.scene,'revision':service.revision,
          'interface':bound.get('interface'),'networkRef':network_ref(service,bound),'gatewayRef':hmac.new(bytes.fromhex(service.comparison_key),str(bound.get('gateway','')).encode(),'sha256').hexdigest(),'beforeTaskId':before['taskId'] if before else None,
          'beforeEvidence':[{key:e[key] for key in ('evidenceId','targetLabel','result')} for e in before['evidence']] if before else [],
          'actionState':'running','afterTaskId':None,'assessment':'awaiting_action'}
@@ -54,7 +70,6 @@ def retest(service,body):
     row=service.repair_journeys.get(body['operationId'])
     if not row or row['scene']!=service.scene:raise ContractError(404,'NOT_FOUND')
     if row['actionState']=='running':raise ContractError(409,'ACTION_CONFLICT')
-    if network_ref(service,repairs.inspect())!=row['networkRef']:raise ContractError(409,'ACTION_CONFLICT')
     if row['afterTaskId']:
         previous=service.tasks.get(row['afterTaskId'])
         if previous and previous['state'] not in TERMINAL:return previous

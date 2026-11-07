@@ -291,7 +291,7 @@ function App({ desktop }) {
         {desktop && page === 'speed' && <SpeedOptions live={live}/>}
         {desktop && page === 'history' && <HistoryPanel scene={scene}/>}
         {desktop && page === 'campus' && <CampusSessions sceneRevision={live.status?.sceneRevision}/> }
-        {desktop && page === 'diagnosis' && <RepairPanel sceneRevision={live.status?.sceneRevision} retest={id => id ? live.retestRepair(id) : live.start('diagnose')}/> }
+        {desktop && page === 'diagnosis' && <RepairPanel taskBusy={live.blocked} sceneRevision={live.status?.sceneRevision} retest={id => id ? live.retestRepair(id) : live.start('diagnose')}/> }
         {desktop && page === 'proxy' && live.task?.kind === 'sharing_check' && <TaskEvidence task={live.task}><button disabled={live.busy || !activeTask(live.task)} onClick={live.cancel}>取消自检</button></TaskEvidence>}
         {desktop && page === 'proxy' && <ProxyPanel sceneRevision={live.status?.sceneRevision} onCheck={() => live.start('sharing_check')}/> }
         {(!desktop || !['proxy', 'settings', 'history', 'campus', 'diagnosis', 'speed'].includes(page)) && <FeatureSections page={page} campus={campus} desktop={desktop}/>}

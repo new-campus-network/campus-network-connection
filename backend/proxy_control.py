@@ -18,6 +18,11 @@ from backend.sharing import InternetSharing
 ACTIONS = repairs.ACTIONS | {'lan_server_start','lan_server_stop','subscription_refresh', 'sharing_check', 'update_apply', 'speed_test', 'campus_logout', 'tun_start', 'operation_cancel', 'engine_install', 'engine_start', 'engine_stop', 'node_switch', 'subscription_import',
            'sharing_start', 'sharing_stop', 'sharing_approve', 'sharing_revoke', 'sharing_rotate'}
 IMPACTS = {
+    'dns_auto':'将当前网络接口的DNS恢复为自动获取，解析可能短暂中断。执行前保存原设置，以便在同一网络恢复。',
+    'dns_public':'将当前网络接口DNS设为1.1.1.1和223.5.5.5；校园内网域名可能无法解析。执行前保存原设置。',
+    'disable_system_proxy':'停用当前用户的系统HTTP/HTTPS及PAC代理，依赖原代理的应用可能中断联网。执行前保存原设置。',
+    'reconnect_network':'短暂断开并重新连接当前网络接口，进行中的连接可能中断。网络绑定变化时停止处理。',
+    'restore_network':'恢复首次处理前保存的DNS和系统代理配置；只允许在原网络恢复，检测到冲突时拒绝覆盖。',
     'lan_server_start':'在当前局域网地址开放临时内网测速端口，30分钟后关闭。使用随机配对码，仅接收/发送测速字节，不提供文件和管理接口。HTTP配对码仅应在可信局域网使用。',
     'lan_server_stop':'关闭内网测速服务及其现有连接，配对码立即失效。',
     'subscription_refresh': '从受保护的原订阅地址更新；校验和保存成功前保留旧节点。',
@@ -63,7 +68,8 @@ class ProxyControl:
 
     def snapshot(self):
         from backend.repair_journeys import rows
-        return {'repairJourneys':rows(self.service), 'lan_speed':self.lan_server.snapshot(), 'operation': self.operation, 'engine': self.engine.snapshot(),
+        visible_operation=self.operation if self.operation and (self.operation['state']=='running' or self.operation.get('scene',self.service.scene)==self.service.scene) else None
+        return {'repairJourneys':rows(self.service), 'lan_speed':self.lan_server.snapshot(), 'operation': visible_operation, 'engine': self.engine.snapshot(),
                 'subscription': self.service.store.get('subscription_summary', {'nodes': [], 'rejected': 0}),
                 'sharing': {'running': bool(self.sharing and self.sharing.running),
                             'port': self.sharing.port if self.sharing else None,
@@ -147,7 +153,7 @@ class ProxyControl:
         try:
             if action in repairs.ACTIONS | {'engine_install', 'subscription_import', 'subscription_refresh', 'node_switch', 'engine_start', 'tun_start'}:
                 self.cancel_event.clear()
-                operation = {'id': secrets.token_hex(8), 'action': action, 'state': 'running'}
+                operation = {'id': secrets.token_hex(8), 'action': action, 'state': 'running','scene':self.service.scene,'sceneRevision':self.service.revision}
                 self.operation = operation
                 if action in repairs.ACTIONS:
                     from backend.repair_journeys import begin
@@ -173,7 +179,7 @@ class ProxyControl:
                         if action in repairs.ACTIONS:
                             from backend.repair_journeys import finish_action
                             with self.service.condition:finish_action(self.service,operation)
-                        self.service.store.event(self.service.scene, 'proxy_operation', {'action': action, 'outcome': outcome})
+                        self.service.store.event(operation['scene'], 'proxy_operation', {'action': action, 'outcome': outcome})
                 threading.Thread(target=work, daemon=True).start()
                 result = {'operationId': operation['id'], 'state': 'running'}
             else:

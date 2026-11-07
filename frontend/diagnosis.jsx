@@ -94,19 +94,20 @@ function LanSpeedServer({ sceneRevision }) {
   </section>;
 }
 
-export function RepairPanel({ sceneRevision, retest }) {
+export function RepairPanel({ sceneRevision, retest, taskBusy }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [operation, setOperation] = useState(null);
+  const [journeys,setJourneys]=useState([]);
   useEffect(() => {
-    if (!operation) return;
+
     let current = true;
     const timer = setInterval(async () => {
-      try { const value = await network('proxy'); if (current) {const journey=value.repairJourneys?.find(row=>row.id===value.operation?.repairId);setOperation(value.operation?{...value.operation,...(journey?{assessmentLabel:journey.assessmentLabel}:{})}:null);} }
+      try { const value = await network('proxy'); if (current) {setJourneys(value.repairJourneys||[]);const journey=value.repairJourneys?.find(row=>row.id===value.operation?.repairId);setOperation(value.operation?{...value.operation,...(journey?{assessmentLabel:journey.assessmentLabel}:{})}:null);} }
       catch (error) { if (current) setMessage(String(error)); }
-    }, 1000);
+    }, 2000);
     return () => { current = false; clearInterval(timer); };
-  }, [operation?.id]);
+  }, [sceneRevision]);
   async function perform(action) {
     setBusy(true); setMessage('');
     try {
@@ -118,7 +119,7 @@ export function RepairPanel({ sceneRevision, retest }) {
     } catch (error) { setMessage(String(error)); }
     finally { setBusy(false); }
   }
-  const blocked = busy || operation?.state === 'running';
+  const blocked = busy || taskBusy || operation?.state === 'running';
   return <section className="panel"><h2>本机处理与恢复</h2>
     <p>修改可能短暂中断联网。操作前保存本机原设置，系统管理员窗口由操作系统提供。网络变更后旧预览失效；恢复需回到同一网络。</p>
     {[
@@ -129,6 +130,10 @@ export function RepairPanel({ sceneRevision, retest }) {
     {operation?.state==='running' && <button disabled={busy} onClick={()=>perform('operation_cancel')}>请求取消本次处理</button>}
     {operation && <p role="status">{repairActionLabels[operation.action]||operation.action} · {taskStates[operation.state]||operation.state} {operation.message} {operation.assessmentLabel}</p>}
     <button disabled={blocked} onClick={()=>retest(operation?.repairId && operation.state!=='running' ? operation.repairId : null)}>复测当前网络并记录结果</button>
+    {journeys.filter(row=>row.id!==operation?.repairId).slice(0,3).map(row=><div key={row.id}>
+      <p>{repairActionLabels[row.action]||row.action} · {row.assessmentLabel}</p>
+      <button disabled={blocked||row.actionState==='running'} onClick={()=>retest(row.id)}>复测这次处理</button>
+    </div>)}
     {message && <p role="status">{message}</p>}
   </section>;
 }

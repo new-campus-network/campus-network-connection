@@ -132,6 +132,16 @@ class NetworkService:
 
     def diagnose(self, task):
         try:
+            repair_id=self.task_params.get(task['taskId'],{}).get('repair_operation_id')
+            if repair_id:
+                from backend.repair_journeys import network_ref
+                bound=run_worker('repair_inspect',{},lambda:task['state'] in TERMINAL,12)
+                with self.condition:
+                    if task['state'] in TERMINAL:return
+                    row=self.repair_journeys.get(repair_id)
+                    if not row or network_ref(self,bound)!=row['networkRef']:
+                        task['nextSteps']=['网络绑定已变化，未将本次检查作为原处理的复测；可重新检查当前网络。']
+                        self.transition(task,'partial');return
             gateway = bool(netinfo.get_gateway())
             with self.condition:
                 if task["state"] in TERMINAL:
@@ -234,6 +244,7 @@ class NetworkService:
             with self.condition:self.active=None;self.condition.notify_all()
 
     def start_diagnosis(self, kind="diagnose", params=None):
+        if self.proxy.operation and self.proxy.operation["state"]=="running":raise ContractError(409,"ACTION_CONFLICT")
         if self.active is not None:
             raise ContractError(409, "ACTION_CONFLICT")
         if kind == 'sharing_check':
