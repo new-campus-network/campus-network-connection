@@ -250,6 +250,7 @@ async fn network(
             }
             "sharing_guides" => service.request(Method::GET, "/v1/sharing/guides", None),
             "campus_sessions" => service.request(Method::GET, "/v1/campus/sessions", None),
+            "agent_progress" => service.request(Method::GET,"/v1/agent/progress",None),
             "retest_repair" => service.request(Method::POST,"/v1/repairs/retest",Some(payload)),
             "proxy" => service.request(Method::GET, "/v1/proxy", None),
             "status" => service.request(Method::GET, "/v1/status", None),

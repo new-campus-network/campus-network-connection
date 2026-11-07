@@ -1,6 +1,7 @@
 """DeepSeek chat integration with locally enforced diagnostic tool permissions."""
 
 import json
+from copy import deepcopy
 import ssl
 import time
 from urllib.error import URLError, HTTPError
@@ -12,6 +13,8 @@ from jsonschema import ValidationError
 from backend.agent_tools import AgentTurn, AGENT_ACTIONS
 from backend.privacy import redact, redact_value
 from contract.mock import ContractError, ROOT, SCHEMA, TERMINAL
+
+TOOL_LABELS={'read_status':'读取当前状态','read_capabilities':'核对可用能力','start_light_diagnosis':'执行已授权检查','read_task_evidence':'读取任务证据','prepare_report':'整理证据报告','read_history':'读取当前场景历史','read_campus':'读取校园适配状态','read_proxy':'读取代理与共享状态','prepare_action':'准备待确认操作','request_user_setup':'请求打开设置界面','read_repair_journeys':'读取处理与复测记录','propose_repair_retest':'提出关联复测计划'}
 
 DESCRIPTIONS = {
     'read_capabilities':'读取当前场景可用能力，不能将不可用能力描述为已实现。',
@@ -72,6 +75,9 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
     with service.condition:
         if scene_revision is not None:
             service.check_revision(scene_revision)
+        supplied_cancel=cancelled
+        captured_revision=service.revision
+        cancelled=lambda:supplied_cancel() or service.revision!=captured_revision
         turn = AgentTurn(service, diagnosis_requested=diagnosis_requested, task_ids=task_ids,cancelled=cancelled)
         selected_model=service.store.get("model","deepseek-flash")
     if on_turn: on_turn(turn)
@@ -91,11 +97,12 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
             "你是本机网络助手。先用工具获取状态。用户授权检测时可发起诊断并读取证据。"
             "使用证据 ID 引用检测，区分观察与推测。只有应用本身可以执行修复。"
             f"当前 sceneRevision 为 {status['sceneRevision']}；页面 {page_context}。"
+            f"本轮已授权任务ID为 {json.dumps(sorted(turn.task_ids))}。报告或任务证据必须使用这些ID或本轮新建ID，不要猜测任务ID。"
         )},
         {"role": "user", "content": safe_prompt},
     ]
     # Advertise exactly the allowed proposal actions, rather than all business API actions.
-    proposal_schema=__import__('copy').deepcopy(SCHEMA['$defs']['AgentActionProposal'])
+    proposal_schema=deepcopy(SCHEMA['$defs']['AgentActionProposal'])
     proposal_schema['oneOf']=[branch for branch in proposal_schema['oneOf'] if branch['properties']['action'].get('const') in AGENT_ACTIONS or bool(set(branch['properties']['action'].get('enum',[])) & AGENT_ACTIONS)]
     catalog = json.loads((ROOT / "agent-tools.json").read_text(encoding="utf-8"))
     tools = [
@@ -110,6 +117,8 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
         try:
             for _ in range(6):
                 if cancelled() or time.monotonic() >= deadline:break
+                turn.call("read_status",{})
+                turn.phase="等待模型响应"
                 message = model_completion(key, messages, tools, cancelled, min(20, max(.1,deadline-time.monotonic())), model=selected_model)
                 if message.get('_provider_error'):
                     provider_error=message['_provider_error'];break
@@ -119,7 +128,7 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
                     if isinstance(answer, str) and answer.strip():
                         turn.call("read_status", {})
                         return {"text": redact(answer), "source": "deepseek", "evidenceIds": sorted(evidence_ids),
-                                "taskIds": sorted(turn.task_ids), "proposals": turn.proposals,"navigationRequests":turn.navigation_requests,"retestRequests":turn.retest_requests}
+                                "taskIds": sorted(turn.task_ids), "proposals": turn.proposals,"navigationRequests":turn.navigation_requests,"retestRequests":turn.retest_requests,"toolTrace":turn.tool_trace}
                     break
                 messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
                 if len(calls)>8:raise ValueError("Tool budget exceeded")
@@ -129,6 +138,7 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
                     try:
                         function = call["function"]
                         name = function["name"]
+                        turn.phase=TOOL_LABELS.get(name,"检查工具权限")
                         result = turn.call(name, json.loads(function["arguments"]))
                         if name == "start_light_diagnosis":
                             task_id = result["taskId"]
@@ -144,6 +154,10 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
                         result = {"error": error.code}
                     except (ValueError, ValidationError):
                         result = {"error": "INVALID_INPUT"}
+                    outcome='rejected' if result.get('error') else 'proposed' if result.get('requiresUserAction') or result.get('requiresUserConfirmation') else 'running' if result.get('state') in {'running','queued'} else 'completed'
+                    item={'tool':name if name in DESCRIPTIONS else 'unsupported_tool','label':TOOL_LABELS.get(name,'不支持的工具'),'outcome':outcome}
+                    turn.tool_trace.append(item)
+                    service.store.event(service.scene,'agent_tool',item)
                     messages.append({"role": "tool", "tool_call_id": call["id"],
                                      "content": json.dumps(redact_value(result), ensure_ascii=False)})
         except InterruptedError:
@@ -161,7 +175,7 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
                "abnormal": "最近一次外网检测异常。"}
     reasons={'NOT_CONFIGURED':'当前使用本地助手，尚未配置可用模型。','CONSENT_REQUIRED':'云端发送已关闭，当前使用本地助手。','AUTHENTICATION':'模型鉴权失败，请检查密钥。','RATE_LIMITED':'模型服务限流，请稍后重试。','NETWORK_OR_RESPONSE':'模型连接或响应失败，已切换本地助手。','QUOTA':'模型额度不足，请检查服务账户。','MODEL_UNAVAILABLE':'所选模型不受支持或不可用，请在设置中重新选择。'}
     return {"text": reasons.get(provider_error,'模型暂不可用。') + summary[status["connection"]], "source": "local",
-            "evidenceIds": sorted(evidence_ids), "taskIds": sorted(turn.task_ids), "proposals": turn.proposals,"navigationRequests":turn.navigation_requests,"retestRequests":turn.retest_requests}
+            "evidenceIds": sorted(evidence_ids), "taskIds": sorted(turn.task_ids), "proposals": turn.proposals,"navigationRequests":turn.navigation_requests,"retestRequests":turn.retest_requests,"toolTrace":turn.tool_trace}
 
 
 def chat(service,prompt,**kwargs):

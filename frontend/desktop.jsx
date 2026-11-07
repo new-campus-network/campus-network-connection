@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 export const network = (operation, payload = {}) => invoke('network', { operation, payload });
@@ -12,17 +12,21 @@ export const guardStates = { inactive: '未启用', running: '运行中', paused
 
 export function useDesktopNetwork(enabled) {
   const [status, setStatus] = useState(null);
+  const statusRef=useRef(null);
   const [capabilities, setCapabilities] = useState([]);
   const [task, setTask] = useState(null);
   const [history, setHistory] = useState([]);
   const [busy, setBusy] = useState(false);
   const [chatPending, setChatPending] = useState(false);
+  const [agentProgress,setAgentProgress]=useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  function commitStatus(value) {statusRef.current=value;setStatus(value);setTask(previous=>previous?.sceneRevision===value.sceneRevision?previous:null);}
+
   async function refresh() {
     const [nextStatus, nextCapabilities] = await Promise.all([network('status'), network('capabilities')]);
-    setStatus(nextStatus);
+    commitStatus(nextStatus);
     setCapabilities(nextCapabilities.capabilities);
   }
 
@@ -41,13 +45,13 @@ export function useDesktopNetwork(enabled) {
     const timer = window.setTimeout(async () => {
       try {
         const snapshot = await network('snapshot', { taskId: task.taskId });
-        if (!current) return;
+        if (!current || snapshot.sceneRevision!==statusRef.current?.sceneRevision) return;
         if (!activeTask(snapshot)) {
           const nextStatus = await network('status');
           if (!current) return;
-          setStatus(nextStatus);
+          commitStatus(nextStatus);
         }
-        setTask(snapshot);
+        if(snapshot.sceneRevision===statusRef.current?.sceneRevision)setTask(snapshot);
       } catch (error) {
         if (current) {
           setTask(null);
@@ -60,6 +64,19 @@ export function useDesktopNetwork(enabled) {
       window.clearTimeout(timer);
     };
   }, [task, busy]);
+
+  useEffect(()=>{
+    if (!enabled || !chatPending) {setAgentProgress(null);return;}
+    let current=true;
+    const timer=setInterval(async()=>{
+      try {
+        const progress=await network('agent_progress');if(!current||progress.sceneRevision!==statusRef.current?.sceneRevision)return;
+        setAgentProgress(progress);
+        if(progress.taskIds?.length) {const next=await network('snapshot',{taskId:progress.taskIds[0]});if(current && next.sceneRevision===statusRef.current?.sceneRevision)setTask(next);}
+      } catch { /* The chat request reports failures; progress is best effort. */ }
+    },750);
+    return ()=>{current=false;clearInterval(timer);};
+  },[enabled,chatPending]);
 
   async function run(work) {
     setBusy(true);
@@ -79,19 +96,19 @@ export function useDesktopNetwork(enabled) {
   }
 
   return {
-    status, task, history, busy, error, notice, chatPending,
+    status, task, history:history.filter(record=>record.scene===status?.scene), busy, error, notice, chatPending, agentProgress,
     cancelChat: async () => { try { await network('cancel_chat'); } catch (error) { setError(String(error)); } },
     blocked: !status || busy || activeTask(task),
     available: kind => capabilities.some(item => item.kind === kind && item.available),
     retry: () => run(refresh),
     restart: () => run(async () => {
       const result = await network('restart_backend');
-      if (result) { setTask(null); setStatus(result); await refresh(); }
+      if (result) { setTask(null); commitStatus(result); await refresh(); }
     }),
     selectScene: scene => run(async () => {
       const nextStatus = await network('scene', { scene, expectedRevision: status.sceneRevision });
       setTask(null);
-      setStatus(nextStatus);
+      commitStatus(nextStatus);
       setCapabilities([]);
       await refresh();
     }),

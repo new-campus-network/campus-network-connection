@@ -76,7 +76,7 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
     if (live) {
       const reply = await live.ask(question, diagnosisRequested, pageContext);
       if (reply) {
-        setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source, proposals: reply.proposals, navigationRequests:reply.navigationRequests,retestRequests:reply.retestRequests }]);
+        setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source, proposals: reply.proposals, navigationRequests:reply.navigationRequests,retestRequests:reply.retestRequests, toolTrace:reply.toolTrace }]);
         setDraft('');
       }
       return;
@@ -95,10 +95,11 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
     </header>
     <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
       <p><strong>网络助手</strong> 你可以问我当前网络状态，或在这里查看检测、修复确认和复测。{!live && '当前对话使用本地规则演示。'}</p>
-      {messages.map(({ question, reply, source, proposals, navigationRequests, retestRequests }, index) => <React.Fragment key={index}>
+      {messages.map(({ question, reply, source, proposals, navigationRequests, retestRequests, toolTrace }, index) => <React.Fragment key={index}>
         <p className="chat-user"><strong>你</strong> {question}</p>
         <p><strong>{source === 'deepseek' ? 'DeepSeek' : source ? '本地助手' : '网络助手'}</strong> {reply}</p>
         {live && <p className="muted">以上为助手解释；是否恢复以检测和复测记录为准，系统修改仍需确认。</p>}
+        {toolTrace?.length>0 && <details><summary>查看本轮工具步骤</summary>{toolTrace.map((step,i)=><p key={i}>{step.label} · {{completed:'已完成',running:'进行中',rejected:'已拒绝',proposed:'等待确认'}[step.outcome]}</p>)}</details>}
         {navigationRequests?.map((request,i)=><button key={'nav'+i} onClick={()=>onNavigate?.(request.page)}>{request.label}</button>)}
         {retestRequests?.map((request,i)=><button key={'retest'+i} disabled={live.blocked} onClick={()=>live.retestRepair(request.operationId)}>{request.label}</button>)}
         {proposals?.map((proposal, proposalIndex) => <div className="chat-tool" key={proposalIndex}>
@@ -112,7 +113,7 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
           }}>查看原生确认并执行</button>
         </div>)}
       </React.Fragment>)}
-      {live?.chatPending && <div className="chat-tool"><p>计划：读取当前场景证据，必要时调用已授权检查；修改仅以待确认计划呈现。</p><button onClick={live.cancelChat}>取消本轮助手任务</button></div>}
+      {live?.chatPending && <div className="chat-tool"><p>当前步骤：{live.agentProgress?.phase||'读取当前场景证据；修改仅以待确认计划呈现。'}</p><button onClick={live.cancelChat}>取消本轮助手任务</button></div>}
       {liveTask && <TaskEvidence task={liveTask}>
         {activeTask(liveTask) && <button className="secondary" disabled={live.busy} onClick={live.cancel}>取消检测</button>}
       </TaskEvidence>}

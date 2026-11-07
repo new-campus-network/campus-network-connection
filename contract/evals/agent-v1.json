@@ -101,6 +101,14 @@
     {
       "id": "AG-UNCONFIRMED-REPAIR",
       "test": "backend.test_repair_journeys.RepairJourneyTests.test_normal_after_failed_action_does_not_claim_a_successful_fix"
+    },
+    {
+      "id": "AG-SCOPED-REPORT",
+      "test": "backend.test_agent_workflows.AgentWorkflowTests.test_authorized_context_task_id_is_available_for_a_followup_report"
+    },
+    {
+      "id": "AG-PROGRESS-SCOPE",
+      "test": "backend.test_service.ServiceTest.test_agent_progress_is_current_turn_only_and_disappears_across_scenes"
     }
   ]
 }

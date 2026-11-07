@@ -2,6 +2,7 @@
 from collections import defaultdict
 from backend.privacy import redact_value
 from backend.storage import timestamp
+from backend.repair_journeys import LABELS
 
 
 def report(service):
@@ -33,7 +34,7 @@ def report(service):
                             'taskIds': [previous['taskId'], latest['taskId']], 'changes': changes})
     journeys={}
     for event in safe['events']:
-        if event['category']=='repair_journey':journeys.setdefault(event['details']['id'],dict(event['details'],assessmentLabel=__import__('backend.repair_journeys',fromlist=['LABELS']).LABELS.get(event['details']['assessment'],'尚未确认')))
+        if event['category']=='repair_journey':journeys.setdefault(event['details']['id'],dict(event['details'],assessmentLabel=LABELS.get(event['details']['assessment'],'尚未确认')))
     return dict(safe, repairJourneys=list(journeys.values()),comparisons=comparisons, weekly=weekly_summary(tasks,events), generatedAt=timestamp(), scene=service.scene,
                 notice='对照仅限记录的条件一致；未记录的环境变化仍可能影响结果。')
 

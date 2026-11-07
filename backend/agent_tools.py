@@ -19,6 +19,8 @@ class AgentTurn:
             self.task_ids = {service.get_task(task_id)["taskId"] for task_id in task_ids}
         self.diagnosis_requested = diagnosis_requested
         self.proposals = []
+        self.tool_trace=[]
+        self.phase="准备读取状态"
         self.navigation_requests=[]
         self.retest_requests=[]
         self.created_task_ids = set()

@@ -1936,6 +1936,37 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "toolTrace": {
+              "type": "array",
+              "maxItems": 48,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "outcome": {
+                    "enum": [
+                      "completed",
+                      "running",
+                      "rejected",
+                      "proposed"
+                    ]
+                  }
+                },
+                "required": [
+                  "tool",
+                  "label",
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [

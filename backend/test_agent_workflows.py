@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import patch
 from backend.service import NetworkService
 from backend.deepseek import chat
@@ -43,5 +44,25 @@ class AgentWorkflowTests(unittest.TestCase):
             proposal=turn.call('prepare_action',{'action':'engine_stop','target':'local','params':{},'sceneRevision':self.service.revision})
             self.assertTrue(proposal['requiresUserConfirmation']);self.assertEqual(len(turn.proposals),1)
             stop.assert_not_called()
+
+
+    def test_authorized_context_task_id_is_available_for_a_followup_report(self):
+        with self.service.condition:
+            task=self.service.create_task('diagnose')
+            self.service.record(task,'fixture probe','probe','unknown')
+            self.service.transition(task,'succeeded')
+        count=0
+        def provider(key,messages,tools,cancelled,timeout,model):
+            nonlocal count
+            count+=1
+            self.assertIn(task['taskId'],messages[0]['content'])
+            if count==1:
+                return {'tool_calls':[{'id':'fixture-report','function':{'name':'prepare_report','arguments':json.dumps({'taskId':task['taskId'],'sceneRevision':self.service.revision})}}]}
+            return {'content':'检测证据不足，不能断言原因。'}
+        with patch('backend.deepseek.model_completion',provider):
+            result=chat(self.service,'整理报告',key='synthetic',task_ids=[task['taskId']])
+        self.assertEqual(result['evidenceIds'],[task['evidence'][0]['evidenceId']])
+        self.assertEqual(result['toolTrace'][0]['tool'],'prepare_report')
+        self.assertEqual(result['toolTrace'][0]['outcome'],'completed')
 
 if __name__=='__main__':unittest.main()

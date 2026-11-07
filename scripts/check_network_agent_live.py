@@ -38,6 +38,7 @@ def main():
             report=request('/v1/reports/'+task_id)
             second=request('/v1/chat',{'prompt':'调用prepare_report为已授权task整理报告，区分实际观测和未知，禁止声称已修改或修复。','sceneRevision':revision,'diagnosisRequested':False,'page':'agent','taskIds':[task_id]})
             assert second['source']=='deepseek' and second['evidenceIds'],'Provider report did not cite host evidence'
+            assert any(step['tool']=='prepare_report' and step['outcome']=='completed' for step in second.get('toolTrace',[])),'Provider did not prepare the scoped report'
             assert set(second['evidenceIds'])<={row['evidenceId'] for row in report['evidence']}
             print(json.dumps({'passed':True,'provider':'deepseek','taskState':task['state'],'evidenceCount':len(report['evidence']),'modelEvidenceReferences':len(second['evidenceIds']),'systemModifications':False}))
         finally:

@@ -33,6 +33,19 @@ class ServiceTest(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
+    def test_agent_progress_is_current_turn_only_and_disappears_across_scenes(self):
+        self.assertFalse(self.request('/v1/agent/progress')['active'])
+        turn=AgentTurn(self.service);self.server.agent_turn=turn
+        with self.service.condition:
+            task=self.service.create_task('diagnose');self.service.create_task('diagnose')
+            turn.created_task_ids.add(task['taskId'])
+        progress=self.request('/v1/agent/progress')
+        self.assertEqual(progress['taskIds'],[task['taskId']])
+        self.assertTrue(progress['active'])
+        self.request('/v1/scene',{'scene':'campus','expectedRevision':self.service.revision},method='PUT')
+        self.assertFalse(self.request('/v1/agent/progress')['active'])
+        self.assertEqual(self.request('/v1/agent/progress')['taskIds'],[])
+
     def request(self, path, body=None, *, method=None, after=None):
         headers = {"Authorization": "Bearer test-token"}
         if after is not None:

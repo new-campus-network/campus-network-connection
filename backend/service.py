@@ -480,6 +480,12 @@ class LocalHandler(Handler):
         }.get((method, path))
 
     def dispatch(self, body):
+        if (self.command,self.path)==('GET','/v1/agent/progress'):
+            with self.server.service.condition:
+                turn=getattr(self.server,'agent_turn',None)
+                active=bool(turn and turn.revision==self.server.service.revision)
+                return 200,'ExtensionResponse',{'sceneRevision':self.server.service.revision,'active':active,'phase':turn.phase if active else '',
+                    'toolTrace':list(turn.tool_trace) if active else [],'taskIds':sorted(turn.created_task_ids) if active else []}
         if (self.command,self.path)==('POST','/v1/chat/cancel'):
             event=getattr(self.server,'agent_cancel',None)
             if event:event.set()
