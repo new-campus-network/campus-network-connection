@@ -118,6 +118,12 @@ def attach(root, app, font):
     for title,cb in [('发送',ask),('最近记录',history),('清空记录',clear)]:
         b=Button(text=title,font_name=font);b.bind(on_release=lambda _b,f=cb:f());actions.add_widget(b)
     root.add_widget(actions,index=1)
+    def export():
+        from report_export import export_report
+        export_report(app,root)
+    export_button=Button(text='导出当前场景脱敏报告',font_name=font,size_hint_y=None,height=42)
+    export_button.bind(on_release=lambda *_:export())
+    root.add_widget(export_button,index=1)
     settings=BoxLayout(size_hint_y=None,height=42)
     key_input=TextInput(hint_text='DeepSeek Key（系统保护）',password=True,multiline=False,font_name=font)
     settings.add_widget(key_input)

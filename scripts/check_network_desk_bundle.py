@@ -33,11 +33,21 @@ def main(archive):
         match = re.fullmatch(r"BUNDLE_SMOKE passed=true port=(\d+)", result)
         if not match:
             raise RuntimeError("Packaged WebView did not complete the status IPC")
-        try:
-            with socket.create_connection(("127.0.0.1", int(match[1])), timeout=2):
-                raise RuntimeError("Sidecar still listens after desktop exit")
-        except ConnectionRefusedError:
-            pass
+        if sys.platform == "win32":
+            # Windows firewall can silently drop connects to a closed loopback
+            # port. Query the owning OS table instead of treating a timeout as
+            # either success or proof of a leaked listener.
+            command = ("$ErrorActionPreference='Stop'; "
+                       f"$listeners=@(Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq {int(match[1])}); "
+                       "if ($listeners.Count -ne 0) { throw 'Sidecar still listens after desktop exit' }")
+            subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+                           check=True, timeout=20, capture_output=True)
+        else:
+            try:
+                with socket.create_connection(("127.0.0.1", int(match[1])), timeout=2):
+                    raise RuntimeError("Sidecar still listens after desktop exit")
+            except ConnectionRefusedError:
+                pass
     print("Extracted app signature, WebView IPC, and sidecar shutdown passed.")
 
 
