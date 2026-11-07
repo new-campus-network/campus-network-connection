@@ -1,6 +1,7 @@
 import http.client
 import ipaddress
 import json
+import socket
 import threading
 import unittest
 from unittest.mock import patch
@@ -34,6 +35,13 @@ class LanSpeedTests(unittest.TestCase):
             self.assertEqual(self.request(path,code)[0],404)
         self.assertEqual(self.request('/__down?bytes=190000001',code)[0],400)
         self.assertEqual(len(self.request('/__down?bytes=5',code)[1]),5)
+    def test_slow_partial_headers_have_an_absolute_connection_deadline(self):
+        self.peer.request_lifetime=.15
+        client=socket.create_connection(('127.0.0.1',self.peer.server_port),timeout=1)
+        try:
+            client.sendall(b'GET /health HTTP/1.1\r\nHost: localhost\r\n')
+            self.assertEqual(client.recv(1),b'')
+        finally:client.close()
     def test_real_upload_download_and_budget_without_internet(self):
         with patch.object(lan_speed,'LAN_NETWORKS',(*lan_speed.LAN_NETWORKS,ipaddress.ip_network('127.0.0.0/8'))):
             result=lan_speed.measure({'server':self.url,'pairing_code':'synthetic-pairing-code','budget_bytes':2_000_000})

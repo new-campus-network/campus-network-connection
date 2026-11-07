@@ -207,9 +207,9 @@ function App({ desktop }) {
           <div className="panel-head"><h2>本机测速</h2>
             {activeTask(speed)
               ? <button className="secondary" disabled={live.busy} onClick={live.cancel}>取消测速</button>
-              : <button className="primary" disabled={live.blocked || !live.available('speed')} onClick={() => live.start('speed')}>开始测速</button>}
+              : null}
           </div>
-          {speed ? <TaskEvidence task={speed}/> : <p>测量延迟、抖动、下载和上传速率。</p>}
+          {speed ? <TaskEvidence task={speed}/> : <p>请在下方选择互联网或内网测速，确认测试条件和流量预算后开始。</p>}
         </section>}
         {!desktop && page === 'diagnosis' && <section className="panel">
           <div className="panel-head"><div><span className="eyebrow">QUICK CHECK</span><h2>{task ? (task.retest ? '网络复测' : '无法上网检查') : '从一次快速检查开始'}</h2></div>

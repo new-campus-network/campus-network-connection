@@ -34,6 +34,7 @@ def endpoint(value):
 
 
 class Server(ThreadingHTTPServer):
+    request_lifetime=55
     daemon_threads=True
     block_on_close=False
     def __init__(self,host,port,code):
@@ -49,8 +50,13 @@ class Server(ThreadingHTTPServer):
             with self.lock:self.sockets.discard(request)
             self.slots.release();raise
     def process_request_thread(self,request,address):
+        def expire():
+            try:request.shutdown(socket.SHUT_RDWR);request.close()
+            except OSError:pass
+        deadline=threading.Timer(self.request_lifetime,expire);deadline.daemon=True;deadline.start()
         try:super().process_request_thread(request,address)
         finally:
+            deadline.cancel()
             with self.lock:self.sockets.discard(request)
             self.slots.release()
     def close_clients(self):
@@ -138,7 +144,7 @@ def measure(params,cancelled=lambda:False):
     if not code or len(code)>128:raise ValueError('需要对端显示的配对码。')
     budget=params.get('budget_bytes',2_000_000)
     if not 1_000_000<=budget<=MAX_PAYLOAD:raise ValueError('Invalid budget')
-    started=time.monotonic();payload=0;latencies=[];loaded=[];stop=threading.Event()
+    started=time.monotonic();payload=0;latencies=[];loaded=[];stop=threading.Event();load_active=threading.Event()
     def connection():
         if cancelled():raise InterruptedError
         cls=http.client.HTTPSConnection if parsed.scheme=='https' else http.client.HTTPConnection
@@ -153,6 +159,7 @@ def measure(params,cancelled=lambda:False):
             length=int(response.getheader('Content-Length','-1'))
             if not 0<=length<=limit:raise ValueError('Invalid response size')
             total=0
+            if count and length>1024:load_active.set()
             while total<length:
                 if cancelled():raise InterruptedError
                 if time.monotonic()-started>55:raise TimeoutError
@@ -161,7 +168,9 @@ def measure(params,cancelled=lambda:False):
                 total+=len(chunk)
             if count:payload+=total
             return total,max(.000001,time.monotonic()-begin)
-        finally:conn.close()
+        finally:
+            if count and path.startswith("/__down?bytes=") and limit>1024:load_active.clear()
+            conn.close()
     # Confirm the peer protocol before sending a throughput upload.
     conn=connection()
     try:
@@ -173,7 +182,10 @@ def measure(params,cancelled=lambda:False):
     for _ in range(6):latencies.append(get('/__down?bytes=0',0)[1]*1000)
     def load_probe():
         while not stop.is_set():
-            try:loaded.append(get('/__down?bytes=0',0,False)[1]*1000)
+            if not load_active.wait(.1):continue
+            try:
+                latency=get('/__down?bytes=0',0,False)[1]*1000
+                if load_active.is_set():loaded.append(latency)
             except (OSError,ValueError):pass
             stop.wait(.25)
     probe=threading.Thread(target=load_probe,daemon=True);probe.start()
@@ -182,7 +194,7 @@ def measure(params,cancelled=lambda:False):
         upload=int(budget*.30);conn=connection();begin=time.monotonic()
         try:
             conn.putrequest('POST','/__up');conn.putheader('Authorization','Bearer '+code)
-            conn.putheader('Content-Length',str(upload));conn.endheaders()
+            conn.putheader('Content-Length',str(upload));conn.endheaders();load_active.set()
             remaining=upload;chunk=os.urandom(65536)
             while remaining:
                 if cancelled():raise InterruptedError
@@ -191,7 +203,7 @@ def measure(params,cancelled=lambda:False):
             response=conn.getresponse();body=response.read(1025);payload+=len(body)
             if response.status!=200 or len(body)>1024 or json.loads(body).get('received')!=upload:raise ValueError('Upload not confirmed')
             up_time=max(.000001,time.monotonic()-begin)
-        finally:conn.close()
+        finally:load_active.clear();conn.close()
     finally:stop.set();probe.join(5)
     return {'latency_ms':median(latencies),'jitter_ms':sum(abs(a-b) for a,b in zip(latencies,latencies[1:]))/5,
             'download_mbps':down*8/down_time/1_000_000,'upload_mbps':upload*8/up_time/1_000_000,
