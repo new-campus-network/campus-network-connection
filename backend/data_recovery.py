@@ -39,10 +39,24 @@ def open_database(path):
     notice=None
     pending=Path(str(path)+'.restore.pending')
     if pending.exists():
-        validate_database(pending)
-        quarantine(path,'before-restore')
-        os.replace(pending,path)
-        notice='已恢复所选备份。校园网络绑定需要重新验证；云端发送已关闭。原数据保留为恢复前副本。'
+        try:
+            validate_database(pending)
+        except (ValueError, sqlite3.Error):
+            # A crash while copying a backup can leave an incomplete candidate.
+            # Keep both it and the active database; never retry it on every boot.
+            quarantine(pending,'invalid-restore')
+            notice='上次备份恢复准备未完成，已隔离无效候选并保留原数据。请重新选择备份；云端发送和校园守护已关闭。'
+        else:
+            # Materialize committed WAL pages before renaming the database.
+            # A process can die after commit but before closing the candidate.
+            candidate=sqlite3.connect(pending)
+            try:
+                if candidate.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0]:
+                    raise sqlite3.OperationalError('Restore candidate is still busy')
+            finally:candidate.close()
+            quarantine(path,'before-restore')
+            os.replace(pending,path)
+            notice='已恢复所选备份。校园网络绑定需要重新验证；云端发送已关闭。原数据保留为恢复前副本。'
     connection=sqlite3.connect(path,check_same_thread=False)
     try:
         if connection.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise sqlite3.DatabaseError('Integrity check failed')
