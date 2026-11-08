@@ -5,7 +5,7 @@
 当前桌面开发候选为 **1.2.1**；Android候选为 **5.7.0**，iOS提供原生Xcode工程。最新跨平台构建受GitHub Actions月度包含额度耗尽及额外预算为零影响，不能当成正式发布版本。
 
 - [需求 PRD v5](docs/产品需求文档-个人网络助手-PRD-v5.md) · [功能 v5](docs/个人网络助手-功能框架-v5.md) · [技术 v7](docs/个人网络助手-技术框架-v7.md)
-- [开发框架 v3](docs/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v7](docs/个人网络助手-开发实施与验收记录-v7.md)
+- [开发框架 v3](docs/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v8](docs/个人网络助手-开发实施与验收记录-v8.md)
 - [新版私有仓库](https://github.com/new-campus-network/campus-network-connection) · [开发草稿 PR](https://github.com/new-campus-network/campus-network-connection/pull/3)
 
 本轮已发布 [macOS 1.2.0 预览版](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.2.0)，[官网](https://campusnet-manager.nanyu20050927.chatgpt.site)提供公开下载。其他平台状态以官网和验收记录为准。
