@@ -2,13 +2,15 @@
 
 新版面向个人校园网和家庭 Wi-Fi 用户，支持场景切换、检查修复、校园连接、互联网/内网测速、代理共享、报告及受控 Agent。NAS、远程控制不纳入新版，路由器专项暂缓。
 
-当前桌面开发候选为 **1.2.0**；Android候选为 **5.7.0**，iOS提供原生Xcode工程。最新跨平台构建受GitHub账户账单/限额影响，不能当成正式发布版本。
+当前桌面开发候选为 **1.2.0**；Android候选为 **5.7.0**，iOS提供原生Xcode工程。最新跨平台构建受GitHub Actions月度包含额度耗尽及额外预算为零影响，不能当成正式发布版本。
 
 - [需求 PRD v5](docs/产品需求文档-个人网络助手-PRD-v5.md) · [功能 v5](docs/个人网络助手-功能框架-v5.md) · [技术 v7](docs/个人网络助手-技术框架-v7.md)
-- [开发框架 v3](docs/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v4](docs/个人网络助手-开发实施与验收记录-v4.md)
+- [开发框架 v3](docs/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v5](docs/个人网络助手-开发实施与验收记录-v5.md)
 - [新版私有仓库](https://github.com/new-campus-network/campus-network-connection) · [开发草稿 PR](https://github.com/new-campus-network/campus-network-connection/pull/3)
 
-剩余验收及外部条件见[未完成清单 v2](docs/个人网络助手-未完成事项清单-v2.md)。
+本轮已发布 [macOS 1.2.0 预览版](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.2.0)，[官网](https://campusnet-manager.nanyu20050927.chatgpt.site)提供公开下载。其他平台状态以官网和验收记录为准。
+
+剩余验收及外部条件见[未完成清单 v3](docs/个人网络助手-未完成事项清单-v3.md)。
 
 内网测速：另一台电脑先在“测速与质量”开启临时内网测速服务，将地址和配对码填入客户端。桌面可双向充当服务端/客户端，Android和iOS作为客户端；需要设备在可信局域网相互可达。测值为设备间传输能力，不代表宽带速度。
 
