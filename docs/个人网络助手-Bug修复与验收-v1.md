@@ -18,7 +18,7 @@ Clash 配置与代理凭据本机处理，识别后不发送模型；直接调�
 ## 验证
 
 - 后端 82 项、契约 4 项通过；前端输入识别 2 项通过。固定 Agent 评测 27/27 通过；既有回归 569 项通过、3 项跳过。
-- macOS Apple Silicon 实际界面通过模型切换、主题、主/快捷窗口排版和导入原生确认；使用独立测试目录、合成节点，云端关闭。最终版测速和导入成功提示的界面复验因 Mac 锁屏待继续，不能关闭这部分验收。
+- macOS Apple Silicon 实际界面通过模型切换、主题、主/快捷窗口排版和导入原生确认；使用独立测试目录、合成节点，云端关闭。解锁后已完成配置导入终态反馈、节点数量核对、真实互联网测速结果、两位小数显示、实际取消终态和主/快捷窗口同步复验。使用 2 MB 档位，实际返回下载、上传、延迟、抖动和 ICMP 证据；数据只代表当时测试环境，不作为网络性能结论。
 - 打包解压后检查签名、真实 WebView IPC 和退出后服务释放；冻结后端进行安装、重启、状态恢复等五组生命周期检查。
 - 冻结后端合成 Clash 导入与节点保存通过，可复跑 `scripts/check_network_clash_import.py <sidecar路径>`；测试后删除该次合成凭据。
 - 截图保存在本地 `dist/network-desk/verification-v1.3.0/`。
@@ -35,4 +35,6 @@ Windows 托盘与安装包、Android/iOS 不以本机测试代替验收；GitHub
 
 `dist/network-desk/NetworkDesk-macOS-arm64-v1.3.0.zip`
 
-SHA-256：`8f99138c9af7084ec2569339c05a30f44106267c7906e0cde75a59d66c559cd4`。解压签名、WebView IPC、退出服务释放通过；本包为本地候选版，未覆盖官网和 GitHub Release。
+SHA-256：`fd0d69c5b2e8b8efcc4c4cebd9065e4a0bc6a008136ef992d7cc01dea33b95d8`。解压签名、WebView IPC、退出服务释放通过；本包为本地候选版，未覆盖官网和 GitHub Release。
+
+最终包界面截图：`dist/network-desk/verification-v1.3.0/speed-final-dark.png`。本轮测试实例已退出，该实例合成代理凭据已清理。

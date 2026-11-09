@@ -41,7 +41,7 @@ export function SpeedOptions({ live }) {
   return <section className="panel speed-studio">
     <div className="panel-head"><div><span className="eyebrow">SPEED & QUALITY</span><h2>了解你的连接速度</h2></div><span className="badge">{mode==='lan'?'设备间内网':'互联网'}</span></div>
     <div className="speed-dashboard">
-      <div className="speed-display"><span>{running?'正在测量 · '+elapsed+' 秒':task?taskStates[task.state]:'准备好，开始测速'}</span><strong>{metric('下载')??metric('内网下载')??'—'}<small>Mbps · 下载</small></strong>
+      <div className="speed-display"><span>{running?'正在测量 · '+elapsed+' 秒':task?taskStates[task.state]:'准备好，开始测速'}</span><strong>{metric('下载')==null&&metric('内网下载')==null?'—':Number(metric('下载')??metric('内网下载')).toFixed(2)}<small>Mbps · 下载</small></strong>
         <p>{running?'正在获取真实结果，不显示估算网速或虚构百分比。':'确认范围与流量预算，点击开始。'}</p>
         {running?<button type="button" disabled={live.busy} onClick={live.cancel}>取消本次测速</button>:<button className="primary" type="submit" form="speed-test-form" disabled={live.blocked||!consent}>开始测速</button>}
       </div>
