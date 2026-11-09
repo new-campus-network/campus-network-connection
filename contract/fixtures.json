@@ -1,0 +1,122 @@
+{
+  "normal": {
+    "evidence": {
+      "evidenceId": "fixture-normal",
+      "targetLabel": "dns",
+      "source": "fixture",
+      "result": "normal",
+      "observedAt": "2026-11-06T09:00:00+08:00",
+      "measurement": null,
+      "unit": null,
+      "reason": null
+    },
+    "nextSteps": [
+      "复测原来打不开的网页。"
+    ]
+  },
+  "dns_failure": {
+    "evidence": {
+      "evidenceId": "fixture-dns_failure",
+      "targetLabel": "dns",
+      "source": "fixture",
+      "result": "abnormal",
+      "observedAt": "2026-11-06T09:00:00+08:00",
+      "measurement": null,
+      "unit": null,
+      "reason": null
+    },
+    "nextSteps": [
+      "检查系统 DNS 设置后重新检测。"
+    ]
+  },
+  "portal": {
+    "evidence": {
+      "evidenceId": "fixture-portal",
+      "targetLabel": "portal",
+      "source": "fixture",
+      "result": "abnormal",
+      "observedAt": "2026-11-06T09:00:00+08:00",
+      "measurement": null,
+      "unit": null,
+      "reason": null
+    },
+    "nextSteps": [
+      "在浏览器中检查是否需要门户认证。"
+    ]
+  },
+  "proxy_failure": {
+    "evidence": {
+      "evidenceId": "fixture-proxy_failure",
+      "targetLabel": "proxy_path",
+      "source": "fixture",
+      "result": "abnormal",
+      "observedAt": "2026-11-06T09:00:00+08:00",
+      "measurement": null,
+      "unit": null,
+      "reason": null
+    },
+    "nextSteps": [
+      "检查本机代理是否在线，再复测。"
+    ]
+  },
+  "cancel": {
+    "evidence": {
+      "evidenceId": "fixture-cancel",
+      "targetLabel": "dns",
+      "source": "fixture",
+      "result": "unknown",
+      "observedAt": "2026-11-06T09:00:00+08:00",
+      "measurement": null,
+      "unit": null,
+      "reason": "NOT_OBSERVED"
+    },
+    "nextSteps": [
+      "需要时重新发起检查。"
+    ]
+  },
+  "stale_scene": {
+    "evidence": {
+      "evidenceId": "fixture-stale_scene",
+      "targetLabel": "dns",
+      "source": "fixture",
+      "result": "normal",
+      "observedAt": "2026-11-06T09:00:00+08:00",
+      "measurement": null,
+      "unit": null,
+      "reason": null
+    },
+    "nextSteps": [
+      "在当前场景重新检测。"
+    ]
+  },
+  "model_offline": {
+    "evidence": {
+      "evidenceId": "fixture-model_offline",
+      "targetLabel": "dns",
+      "source": "fixture",
+      "result": "abnormal",
+      "observedAt": "2026-11-06T09:00:00+08:00",
+      "measurement": null,
+      "unit": null,
+      "reason": null
+    },
+    "nextSteps": [
+      "检查系统 DNS 设置后重新检测。"
+    ],
+    "agentAnswer": {
+      "mode": "rules",
+      "observations": [
+        {
+          "evidenceId": "fixture-model_offline",
+          "description": "DNS 检测返回异常。"
+        }
+      ],
+      "possibleCauses": [
+        "系统配置的 DNS 服务器可能不可达。"
+      ],
+      "nextSteps": [
+        "检查系统 DNS 设置后重新检测。"
+      ]
+    }
+  }
+}

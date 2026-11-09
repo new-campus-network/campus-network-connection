@@ -1,0 +1,41 @@
+# 敏感文件 - 包含账号密码, 严禁提交
+config.json
+keepalive.log
+*.lock
+
+# 构建产物
+build/
+dist/
+*.spec
+!mobile/buildozer.spec
+.venv/
+release/
+__pycache__/
+*.pyc
+.DS_Store
+# 部署到桌面的产物 (由 dist/CampusNetManager.exe 复制而来, 不入库)
+CampusNetManager.exe
+
+# 诊断导出
+校园网连接管家诊断_*.txt
+
+# 本地源码快照 (磁盘+OneDrive 已备份, 不入库)
+archives/
+
+# IKEv2 私钥/凭据/一次性描述文件 (不入库)
+ikev2/*.pem
+ikev2/*.key
+ikev2/*.csr
+ikev2/*.srl
+ikev2/credentials-private.txt
+ikev2/pending/
+ikev2/.signed-for-*
+.git.broken-tcc-*/
+ikev2/test.err
+
+# 运行时网络历史数据 (不入库)
+core/network_history.jsonl
+network_history.jsonl
+
+# 敏感值扫描用的本地词表 (绝不入库)
+.secrets.local

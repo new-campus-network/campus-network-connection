@@ -1,0 +1,133 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { activeTask, observations, taskNames, taskStates } from './desktop.jsx';
+
+export function TaskEvidence({ task, children }) {
+  return <div className="chat-tool" aria-live="polite">
+    <strong>{taskNames[task.kind]} · {taskStates[task.state]}</strong>
+    {task.evidence.map(item => <p key={item.evidenceId}>
+      {item.targetLabel} · {item.measurement == null ? observations[item.result] ?? item.result : `${item.measurement.toFixed(2)} ${item.unit}`}
+    </p>)}
+    {task.nextSteps.map(step => <p key={step}>{step}</p>)}
+    {children}
+  </div>;
+}
+
+const modules = {
+  campus: [
+    ['校园档案与网络绑定', '选择档案，发现认证门户，验证并绑定当前网络。'],
+    ['认证与守护', '手动连接、自动连接、认证后外网复检、守护启停与重登记录。'],
+    ['设备与账号会话', '查看本机和本人会话，打开学校官方认证及自服务入口。'],
+  ],
+  diagnosis: [
+    ['按症状检查', '频繁掉线、慢或卡顿、部分网站异常，以及校园场景的认证失败。'],
+    ['连接对照', '比较房间、频段和有线或无线连接，保留测试条件与复测结果。'],
+  ],
+  speed: [
+    ['快速检查', '查看网络延迟、抖动和基本连通性。'],
+    ['完整测速', '选择测速节点与直连或代理路径，查看流量提示、下载、上传、负载延迟和丢包。'],
+    ['结果与对照', '记录测试条件，比较处理前后的结果。'],
+  ],
+  proxy: [
+    ['代理状态', '显示本机透明代理的可用性、生效范围、出口和启停状态。'],
+    ['节点与订阅', '查看节点组，导入或更新订阅，测试候选节点。'],
+    ['切换与恢复', '预览影响，确认节点切换，同路径复测，失败时查看恢复入口。'],
+    ['隧道共享', '启停共享，显示配置二维码，验证共享链路。'],
+    ['设备授权', '查看待授权设备，批准或撤销访问。'],
+  ],
+  history: [
+    ['网络时间线', '查看断网、恢复、监测空档及操作结果。'],
+    ['脱敏报告', '预览和导出检测条件、诊断证据、处理步骤与复测结果。'],
+  ],
+  settings: [
+    ['模型接入', '接入模型后，助手可根据对话选择应用提供的检测工具，并在用户确认后发起修复。'],
+    ['通知与后台运行', '配置通知、托盘和开机自启。'],
+    ['档案与凭据', '导入或导出档案，管理本机受保护的凭据。'],
+    ['历史与更新', '管理历史清理、应用更新和版本信息。'],
+    ['首次使用与支持检查', '查看平台、权限、网络适配及可用能力。'],
+  ],
+
+};
+
+export function FeatureSections({ page, campus, desktop }) {
+  const connected = { campus: ['认证与守护'], speed: ['快速检查', '完整测速'] };
+  const sections = modules[page]?.filter(([title]) => !desktop || !connected[page]?.includes(title));
+  return <div className="feature-grid">
+    {sections?.map(([title, description]) => <section className="panel feature-section" key={title}>
+      <div className="panel-head"><h2>{title}</h2><span className="badge">待接入</span></div>
+      <p>{page === 'diagnosis' && !campus && title === '按症状检查'
+        ? '频繁掉线、慢或卡顿、部分网站异常。' : description}</p>
+    </section>)}
+  </div>;
+}
+
+export function AgentChat({ context, task, latestResult, onCheck, onCancel, onSettings, live, liveTask }) {
+  const [draft, setDraft] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [repairChoice, setRepairChoice] = useState(null);
+  const log = useRef(null);
+  const running = task?.status === 'running';
+  const repairPending = task?.status === 'issue' && repairChoice !== task.id;
+
+  useEffect(() => {
+    if (log.current?.clientHeight) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, task, repairChoice, liveTask]);
+
+  async function ask(question, diagnosisRequested = false) {
+    if (live) {
+      const reply = await live.ask(question, diagnosisRequested);
+      if (reply) {
+        setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source }]);
+        setDraft('');
+      }
+      return;
+    }
+    const reply = latestResult
+      ? `最近一次模拟检查：${latestResult}。可以再次调用检测工具，查看各项检查结果。`
+      : '我还没有当前场景的检查结果。可以运行检测，查看设备连接、网关、DNS 和外网状态。';
+    setMessages(previous => [...previous, { question, reply }]);
+    setDraft('');
+  }
+
+  return <section className="panel agent-chat" aria-labelledby="agent-title">
+    <header className="panel-head">
+      <div><h2 id="agent-title">网络助手对话</h2><p>{context} · {live ? '本机服务' : '模拟数据'}</p></div>
+      {!live && <button className="secondary" onClick={onSettings}>模型未连接 · 前往设置</button>}
+    </header>
+    <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
+      <p><strong>网络助手</strong> 你可以问我当前网络状态，或在这里查看检测、修复确认和复测。{!live && '当前对话使用本地规则演示。'}</p>
+      {messages.map(({ question, reply, source }, index) => <React.Fragment key={index}>
+        <p className="chat-user"><strong>你</strong> {question}</p>
+        <p><strong>{source === 'deepseek' ? 'DeepSeek' : source ? '本地助手' : '网络助手'}</strong> {reply}</p>
+      </React.Fragment>)}
+      {liveTask && <TaskEvidence task={liveTask}>
+        {activeTask(liveTask) && <button className="secondary" disabled={live.busy} onClick={live.cancel}>取消检测</button>}
+      </TaskEvidence>}
+      {!live && task && <div className="chat-tool">
+        <strong>工具 · {task.retest ? '网络复测' : '轻量网络检测'}</strong>
+        <p>{task.text}</p>
+        {running && <button className="secondary" onClick={onCancel}>取消检测</button>}
+        {repairPending && <div className="chat-actions">
+          <p>建议重新连接当前 Wi-Fi。实际执行可能短暂中断本机网络。此处可确认模拟修复并查看复测结果。</p>
+          <button className="primary" onClick={() => onCheck(true)}>确认模拟修复并复测</button>
+          <button className="secondary" onClick={() => setRepairChoice(task.id)}>暂不修复</button>
+        </div>}
+        {task.status === 'issue' && !repairPending && <p>已跳过本次修复。</p>}
+      </div>}
+    </div>
+    <div className="chat-compose">
+      <div className="chat-actions">
+        <button className="secondary" disabled={live?.blocked} onClick={() => ask('当前网络状态怎么样？')}>查询网络状态</button>
+        <button className="secondary" disabled={live ? live.blocked || !live.available('diagnose') : running} onClick={() => onCheck(false)}>运行网络检测</button>
+        {live && <button className="secondary" disabled={live.blocked || !live.available('diagnose')}
+          onClick={() => ask(draft.trim() || '检测网络并说明结果。', true)}>询问并允许检测</button>}
+      </div>
+      <form onSubmit={event => {
+        event.preventDefault();
+        if (draft.trim() && !live?.blocked) ask(draft.trim());
+      }} className="chat-form">
+        <input aria-label="描述网络问题" placeholder="描述你遇到的网络问题…" maxLength={4000} value={draft} onChange={event => setDraft(event.target.value)}/>
+        <button className="primary" disabled={!draft.trim() || live?.blocked}>发送</button>
+      </form>
+    </div>
+  </section>;
+}

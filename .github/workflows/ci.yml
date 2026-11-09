@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+# Windows runner 的默认 stdout 编码是 cp1252 —— 脚本里一句 print("检查通过") 就会抛
+# UnicodeEncodeError 让脚本以非 0 退出, CI 步骤判失败。诡异的是同一份逻辑在单测里是
+# 通过的(unittest 不往 stdout 打中文), 于是表现为"本地全绿、只有 Windows 红"。
+# 在源头统一成 UTF-8, 这一类失败就不必逐个脚本去补 reconfigure。
+env:
+  PYTHONIOENCODING: utf-8
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: 测试与版本校验 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 安装依赖
+        run: pip install -r requirements-dev.txt
+      - name: 运行全部测试
+        run: python -m unittest discover -s tests
+      - name: 静态检查（未定义名，防拆分漂移）
+        shell: bash
+        run: |
+          pip install pyflakes ruff
+          python -m pyflakes core/*.py gui/*.py *.py mobile/main.py > flakes.txt || true
+          cat flakes.txt
+          if grep -q "undefined name '" flakes.txt; then
+            echo "::error::发现未定义名"
+            exit 1
+          fi
+      - name: 静态检查（ruff：真 bug 类规则）
+        shell: bash
+        run: |
+          # F=pyflakes 类, E9=语法类。项目是 star-import 架构:
+          # F401(未用导入)/F403/F405 属该架构的已知误报, 显式忽略;
+          # 其余(F821 未定义名、F811 重复定义、F841 未用变量)必须为 0 ——
+          # F821 真的抓到过 7 处 "except ... as e" 被延迟 lambda 引用的静默崩溃。
+          ruff check --no-cache --select F,E9 --ignore F401,F403,F405 .
+      - name: 版本号一致性校验
+        run: python scripts/sync_version.py --check
+      - name: 校验发布标签
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(python -c 'from keepalive_core import APP_VERSION; print(APP_VERSION)')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Release tag must be v$version."
+            exit 1
+          fi
+      - name: 路由器工作台页面检查（动作名与后端双向一致）
+        run: python scripts/console_page_lint.py
+      - name: 敏感值扫描（本仓库是 public，禁止明文口令入库）
+        run: python scripts/secret_scan.py --strict
+
+  desktop-build:
+    name: 构建桌面安装包 (${{ matrix.target }})
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: macos }
+          - { os: windows-latest, target: windows }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 安装依赖
+        run: pip install -r requirements-dev.txt
+
+      - name: 构建 macOS .app 并打 zip
+        if: matrix.target == 'macos'
+        run: |
+          PYTHON_BIN=python bash scripts/build_macos.sh
+          cd dist/macos
+          # 资产名/包内名都 ASCII: 中文经 actions/glob 上传被剥前导"-", 且 zip 中文条目名
+          # 在部分解压器(python zipfile)会乱码
+          mv "校园网连接管家.app" CampusNetManager.app
+          ditto -c -k --sequesterRsrc --keepParent \
+            CampusNetManager.app "CampusNetManager-macOS-arm64-${GITHUB_REF_NAME}.zip"
+          python ../../scripts/verify_macos_symlinks.py CampusNetManager.app \
+            "CampusNetManager-macOS-arm64-${GITHUB_REF_NAME}.zip"
+          mv CampusNetManager.app "校园网连接管家.app"
+          # SHA256 校验和资产: 客户端下载后先校验再替换(updater.resolve_expected_sha256)
+          python ../../scripts/make_checksum.py \
+            "CampusNetManager-macOS-arm64-${GITHUB_REF_NAME}.zip"
+
+      - name: 构建 Windows exe
+        if: matrix.target == 'windows'
+        shell: bash
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --name "校园网连接管家" --icon icon.ico --collect-all pystray \
+            --collect-submodules core --collect-submodules gui \
+            --distpath dist/windows --workpath build/pyinstaller-windows \
+            app_gui.py
+          # exe 内部名用中文「校园网连接管家」(标题栏/任务栏/快捷方式显示中文);
+          # 但 Release 资产名必须用 ASCII —— GitHub 对含非 ASCII 字符的资产名会做
+          # 规范化(剥掉中文前缀, 实测「校园网连接管家-v5.2.1-win64.exe」被剥成
+          # "-v5.2.1-win64.exe"), 这是平台层限制, 换上传方式无法绕过。
+          # 客户端 updater 下载后经 final_exe 自动重命名为「校园网连接管家.exe」。
+          mv dist/windows/校园网连接管家.exe \
+             "dist/windows/CampusNetManager-${GITHUB_REF_NAME}-win64.exe"
+          python scripts/make_checksum.py \
+            "dist/windows/CampusNetManager-${GITHUB_REF_NAME}-win64.exe"
+
+      - name: 保存桌面产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/${{ matrix.target }}/CampusNetManager-*
+          if-no-files-found: error
+
+  android-build:
+    name: 构建并验证 Android 直接下载 APK
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    uses: ./.github/workflows/mobile.yml
+    with:
+      sign_for_direct_download: true
+    secrets: inherit
+
+  release:
+    name: 汇总产物并创建 Release 草稿
+    needs: [desktop-build, android-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - name: 核验并创建草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release
+          version="${GITHUB_REF_NAME#v}"
+          packages=(
+            "CampusNetManager-macOS-arm64-${GITHUB_REF_NAME}.zip"
+            "CampusNetManager-${GITHUB_REF_NAME}-win64.exe"
+            "CampusNetManager-Android-${version}.apk"
+          )
+          assets=()
+          for package in "${packages[@]}"; do
+            test -s "$package"
+            expected=$(sha256sum "$package")
+            test "$(cat "$package.sha256")" = "$expected"
+            assets+=("$package" "$package.sha256")
+          done
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --verify-tag --draft --generate-notes

@@ -1,0 +1,277 @@
+name: 手机版 APK
+
+# APK CI (相关改动推送时和手动触发). Uses a pinned p4a release with API 36 service-type support
+# and explicitly pins the Python recipe to 3.11.8.
+on:
+  workflow_dispatch:
+    inputs:
+      sign_for_direct_download:
+        description: "用稳定项目密钥签名候选 APK 并在模拟器安装验签"
+        required: false
+        type: boolean
+        default: false
+      run_emulator_acceptance_probe:
+        description: "在模拟器中检查 Android Keystore 与前台服务（仅合成空账号）"
+        required: false
+        type: boolean
+        default: false
+  # Reuse the same API 36 build + emulator smoke from the tag release workflow.
+  # The APK uses Android's free debug signing key and is intended for direct
+  # sideloading; it is not a Play Store bundle.
+  workflow_call:
+    inputs:
+      sign_for_direct_download:
+        required: false
+        type: boolean
+        default: false
+      run_emulator_acceptance_probe:
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches: [codex/full-project-closure]
+    paths:
+      - .github/workflows/mobile.yml
+      - mobile/**
+      - core/**
+      - scripts/android_emulator_smoke.sh
+      - scripts/android_emulator_profile_fixture.json
+      - scripts/check_android_screenshot.py
+      - scripts/patch_p4a_special_use.py
+      - tests/test_p4a_special_use_patch.py
+      - tests/test_android_acceptance.py
+  pull_request:
+    paths:
+      - .github/workflows/mobile.yml
+      - mobile/**
+      - core/**
+      - scripts/android_emulator_smoke.sh
+      - scripts/android_emulator_profile_fixture.json
+      - scripts/check_android_screenshot.py
+      - scripts/patch_p4a_special_use.py
+      - tests/test_p4a_special_use_patch.py
+      - tests/test_android_acceptance.py
+
+jobs:
+  build-apk:
+    name: 构建 Android APK (debug)
+    permissions:
+      contents: read
+    # p4a 的 libffi 配方与 Ubuntu 24.04 的 autoconf 2.72/libtool 不兼容
+    # (configure.ac: LT_SYS_SYMBOL_USCORE possibly undefined macro), 22.04 可正常构建
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 组装打包目录 (UI + foreground service + core)
+        run: |
+          mkdir -p build_mobile
+          cp mobile/main.py mobile/buildozer.spec build_mobile/
+          cp mobile/startup_status.py build_mobile/
+          cp mobile/guard_service.py build_mobile/
+          cp -r mobile/services build_mobile/
+          cp -r mobile/assets build_mobile/
+          cp -r mobile/java build_mobile/
+          cp -r core build_mobile/
+          ls build_mobile
+
+      - name: 仅在获选的模拟器验收构建中加入探针模块
+        if: inputs.run_emulator_acceptance_probe || (github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'pull_request'
+        run: cp mobile/android_acceptance.py build_mobile/
+
+      - name: 准备固定版本 python-for-android 并补充 special-use 说明
+        run: |
+          git clone --depth 1 --branch v2026.05.09 \
+            https://github.com/kivy/python-for-android.git "$GITHUB_WORKSPACE/python-for-android"
+          python scripts/patch_p4a_special_use.py "$GITHUB_WORKSPACE/python-for-android"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: 缓存 buildozer 依赖 (SDK/NDK/下载)
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer
+          key: buildozer-${{ runner.os }}-${{ hashFiles('mobile/buildozer.spec') }}
+          restore-keys: buildozer-${{ runner.os }}-
+
+      - name: 安装 Android 交叉编译依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential zip unzip \
+            autoconf automake libtool pkg-config autoconf-archive \
+            gettext autopoint
+          echo "ACLOCAL_PATH=/usr/share/aclocal" >> "$GITHUB_ENV"
+
+      - name: 安装 buildozer
+        run: pip install buildozer cython==0.29.36
+
+      - name: 配置使用 runner 预装 Android SDK（许可已接受）
+        run: |
+          python3 -c "
+          import os
+          p = 'build_mobile/buildozer.spec'
+          s = open(p).read()
+          assert 'android.sdk_path' not in s
+          s = s.replace('[app]', '[app]\nandroid.sdk_path = ' + os.environ['ANDROID_HOME']
+                       + '\np4a.source_dir = ' + os.path.join(os.environ['GITHUB_WORKSPACE'], 'python-for-android'), 1)
+          open(p, 'w').write(s)
+          print([ln for ln in s.splitlines() if 'sdk_path' in ln])
+          "
+          ls "$ANDROID_HOME/build-tools"
+          # p4a 按旧布局找 $SDK/tools/bin/sdkmanager, 新 SDK 在 cmdline-tools 下, 建符号链接兼容
+          mkdir -p "$ANDROID_HOME/tools/bin"
+          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager"
+          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" "$ANDROID_HOME/tools/bin/avdmanager" || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+
+      - name: 构建 Android API 36 debug APK
+        working-directory: build_mobile
+        run: buildozer android debug
+
+      - name: 校验 APK 中的前台服务声明
+        run: |
+          set -euo pipefail
+          apk=$(find build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$apk"
+          python scripts/sync_version.py --check
+          app_version=$(python -c 'from keepalive_core import APP_VERSION; print(APP_VERSION)')
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$build_tools/aapt" dump badging "$apk" | grep -F "versionName='$app_version'"
+          unzip -p "$apk" assets/private.tar > /tmp/campusnet-private.tar
+          # Avoid grep -q closing the pipe early: with pipefail, tar may report
+          # SIGPIPE even when the requested member is present in the archive.
+          tar -tf /tmp/campusnet-private.tar > /tmp/campusnet-private-members.txt
+          if ! grep -Fxq 'assets/NotoSansSC.ttf' /tmp/campusnet-private-members.txt; then
+            echo '::error::APK private payload is missing assets/NotoSansSC.ttf.'
+            grep -E '(^|/)assets/|NotoSans' /tmp/campusnet-private-members.txt || true
+            exit 1
+          fi
+          tar -xOf /tmp/campusnet-private.tar assets/NotoSansSC.ttf \
+            | sha256sum | grep -q '^36af0f6b574d759242c117bb88bf673c0e5b5c74932877d2a2031240e383dd4d  -$'
+          "$build_tools/aapt" dump xmltree "$apk" AndroidManifest.xml > /tmp/campusnet-manifest.txt
+          require_manifest_value() {
+            local value="$1"
+            if ! grep -q "$value" /tmp/campusnet-manifest.txt; then
+              echo "::error::APK manifest is missing: $value"
+              grep -E 'FOREGROUND_SERVICE|SPECIAL_USE|ServiceCampusguard|foregroundServiceType' \
+                /tmp/campusnet-manifest.txt || true
+              exit 1
+            fi
+          }
+          require_manifest_value 'FOREGROUND_SERVICE_SPECIAL_USE'
+          require_manifest_value 'PROPERTY_SPECIAL_USE_FGS_SUBTYPE'
+          require_manifest_value 'campusnetmanager.ServiceCampusguard'
+          require_manifest_value 'foregroundServiceType'
+          # aapt prints this enum as 0x00000400 on current build tools.
+          if ! grep -Eq '0x0*400' /tmp/campusnet-manifest.txt; then
+            echo '::error::APK manifest does not contain the specialUse foreground-service flag (0x400).'
+            grep -n -A3 -B3 'foregroundServiceType' /tmp/campusnet-manifest.txt || true
+            exit 1
+          fi
+
+      - name: 使用项目自有免费密钥签 APK 并校验直下载证书
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.sign_for_direct_download || github.event_name == 'push'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          key_store="$RUNNER_TEMP/campusnetmanager-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_store"
+          chmod 600 "$key_store"
+          apk=$(find build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$apk"
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$build_tools/apksigner" sign \
+            --ks "$key_store" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            "$apk"
+          cert_info=$("$build_tools/apksigner" verify --verbose --print-certs "$apk")
+          printf '%s\n' "$cert_info"
+          expected_fingerprint='a6a3451d09b6ec3b34f12ee07193233b812a04acd2ba711ab56dd466bb6aa613'
+          if [[ "$cert_info" != *"$expected_fingerprint"* ]]; then
+            echo '::error::APK signer certificate fingerprint does not match the direct-download key.'
+            exit 1
+          fi
+          rm -f "$key_store"
+
+      - name: 准备可下载 APK 与 SHA-256
+        run: |
+          set -euo pipefail
+          app_version=$(python -c 'from keepalive_core import APP_VERSION; print(APP_VERSION)')
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$app_version" ]]; then
+            echo "::error::Release tag $GITHUB_REF_NAME does not match app version v$app_version."
+            exit 1
+          fi
+          apk=$(find build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$apk"
+          release_apk="$RUNNER_TEMP/CampusNetManager-Android-${app_version}.apk"
+          cp "$apk" "$release_apk"
+          python scripts/make_checksum.py "$release_apk"
+
+      - name: 启用 GitHub runner 的 KVM 权限
+        run: |
+          set -euxo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # The hosted runner may already have created /dev/kvm before the
+          # udev rule was installed. Set its permissions directly as well.
+          ls -l /dev/kvm
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
+      - name: 在 Android API 36 模拟器安装并启动 APK
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          RUN_EMULATOR_ACCEPTANCE_PROBE: ${{ inputs.run_emulator_acceptance_probe || (github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'pull_request' }}
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          disable-linux-hw-accel: false
+          disable-animations: true
+          # android-emulator-runner executes each script line in its own shell;
+          # run one script file so APK/PID variables and control flow persist.
+          script: bash scripts/android_emulator_smoke.sh
+
+      - name: 上传 APK 产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-android' || '校园网连接管家-android-api36-debug-apk' }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/CampusNetManager-Android-*.apk
+            ${{ runner.temp }}/CampusNetManager-Android-*.apk.sha256
+
+      - name: 上传 Android 模拟器运行证据
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: 校园网连接管家-android-api36-emulator-evidence
+          path: |
+            build_mobile/emulator-logcat.txt
+            build_mobile/emulator-screen.png
+          if-no-files-found: ignore

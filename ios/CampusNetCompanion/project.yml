@@ -1,0 +1,29 @@
+name: CampusNetCompanion
+options:
+  minimumXcodeGenVersion: 2.38.0
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    SWIFT_VERSION: 5.0
+targets:
+  CampusNetCompanion:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    scheme:
+      testTargets:
+        - CampusNetCompanionTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.campusnettools.companion
+        INFOPLIST_FILE: Resources/App-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/App.entitlements
+  CampusNetCompanionTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: CampusNetCompanion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.campusnettools.companion.tests

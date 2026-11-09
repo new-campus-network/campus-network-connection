@@ -1,0 +1,26 @@
+{
+  "active_profile": "立达校园网",
+  "auth_history": ["http://192.168.16.3/"],
+  "profiles": [
+    {
+      "name": "立达校园网",
+      "preset": "lida-campus",
+      "ssid": "LIDA-UNIVERSITY",
+      "gateway": "",
+      "username": "",
+      "password": "",
+      "login_type": "cmcc",
+      "auth_url": "http://192.168.16.3/",
+      "interval": 1800
+    }
+  ],
+  "tunnel_allow": [],
+  "history_enabled": false,
+  "notifications": {
+    "enabled": true,
+    "disconnect": true,
+    "recovery": true,
+    "failure": true,
+    "device": true
+  }
+}
