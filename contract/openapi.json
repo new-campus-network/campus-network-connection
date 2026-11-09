@@ -930,7 +930,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "schema.json#/$defs/Empty"
+                "$ref": "schema.json#/$defs/ModelTest"
               }
             }
           }
@@ -1117,6 +1117,104 @@
           }
         },
         "operationId": "getActivity"
+      }
+    },
+    "/v1/model/key": {
+      "post": {
+        "operationId": "readModelKeyForSettings",
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/update/check": {
+      "post": {
+        "operationId": "checkPublicUpdate",
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/update/download": {
+      "post": {
+        "operationId": "downloadPublicUpdate",
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/update/status": {
+      "get": {
+        "operationId": "readPublicUpdate",
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

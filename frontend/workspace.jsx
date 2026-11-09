@@ -113,10 +113,10 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
     setDraft('');
   }
 
+  const [cloudActive,setCloudActive]=useState(false);
   return <section className="panel agent-chat" aria-labelledby="agent-title">
     <header className="panel-head">
-      <div><span className="eyebrow">NETWORK COPILOT</span><h2 id="agent-title">网络助手</h2><p>{context} · {live ? '本机服务' : '模拟数据'}</p></div>
-      {live && <ModelPicker disabled={live.chatPending||localPending} onSettings={onSettings}/>}
+      <div><span className="eyebrow">NETWORK COPILOT</span><h2 id="agent-title">网络助手</h2><p>{context} · {live ? (cloudActive?'网络服务':'本机服务') : '模拟数据'}</p></div>
       {!live && <button className="secondary" onClick={onSettings}>模型未连接 · 前往设置</button>}
     </header>
     <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
@@ -166,7 +166,8 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
         event.preventDefault();
         if (draft.trim() && !live?.blocked && !localPending) ask(draft.trim());
       }} className="chat-form">
-        <textarea rows={3} aria-label="描述网络问题或粘贴代理配置" placeholder="描述网络问题，或粘贴 Clash 配置 / 代理订阅…" maxLength={50000} value={draft} onChange={event => setDraft(event.target.value)}/>
+        <textarea rows={1} aria-label="描述网络问题或粘贴代理配置" placeholder="描述网络问题，或粘贴 Clash 配置 / 代理订阅…" maxLength={50000} value={draft} onChange={event => setDraft(event.target.value)}/>
+        {live&&<ModelPicker disabled={live.chatPending||localPending} onStatus={setCloudActive}/>}
         <button className="primary" disabled={!draft.trim() || live?.blocked || localPending}>发送</button>
       </form>
     </div>

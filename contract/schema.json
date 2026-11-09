@@ -2967,6 +2967,24 @@
         "destination"
       ],
       "additionalProperties": false
+    },
+    "ModelTest": {
+      "type": "object",
+      "properties": {
+        "model_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "deepseek-flash",
+            "deepseek-v4-pro"
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

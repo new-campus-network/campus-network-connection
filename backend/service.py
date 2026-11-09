@@ -374,6 +374,13 @@ class NetworkService:
                 self.transition(task, "succeeded" if result == "normal" else "partial")
 
     def route(self, method, path, body):
+        if path in {'/v1/update/check','/v1/update/download','/v1/update/status'}:
+            if not hasattr(self,'update_feed'):
+                from backend.update_feed import UpdateFeed
+                self.update_feed=UpdateFeed(self)
+            if method=='GET' and path.endswith('/status'):return 200,'ExtensionResponse',self.update_feed.snapshot()
+            if method=='POST' and path.endswith('/check'):return 200,'ExtensionResponse',self.update_feed.check()
+            if method=='POST' and path.endswith('/download'):return 200,'ExtensionResponse',self.update_feed.download()
         if (method,path)==('GET','/v1/activity'):
             task=next((row for row in reversed(list(self.tasks.values())) if row['sceneRevision']==self.revision),None)
             return 200,'ExtensionResponse',{'status':self.status(),'task':task}
@@ -473,8 +480,11 @@ class LocalHandler(Handler):
             ('POST', '/v1/repairs/retest'): 'RepairRetest',
             ('POST', '/v1/data/restore'): 'DatabaseRestore',
             ('POST', '/v1/update/stage'): 'UpdateStage',
+            ('POST', '/v1/update/check'): 'Empty',
+            ('POST', '/v1/update/download'): 'Empty',
             ('POST', '/v1/chat/cancel'): 'Empty',
-            ('POST', '/v1/model/test'): 'Empty',
+            ('POST', '/v1/model/test'): 'ModelTest',
+            ('POST', '/v1/model/key'): 'Empty',
             ('PUT', '/v1/settings'): 'SettingsWrite',
             ('POST', '/v1/profiles'): 'ProfileWrite',
             ('POST', '/v1/profiles/select'): 'ProfileId',

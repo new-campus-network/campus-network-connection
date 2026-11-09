@@ -36,3 +36,5 @@ Mock 中诊断任务完成表示探针产出了结论，异常与正常由证据
 `python contract/verify.py`检查契约；`python -m unittest discover -s backend`检查实际服务；`python scripts/evaluate_network_agent.py`运行固定Agent评测。Mock不访问真实网络、模型或系统设置。平台权限、最终安装包、移动端签名、真实校园和两设备内网测速仍分别验收。0.3新增字段优先兼容，模型枚举约束、复测请求等变更要求同步消费者；不能把G0消费者直接当成完整兼容客户端。
 
 1.3.0 候选版新增 GET /v1/activity，供主窗口与快捷窗口共享当前场景任务及状态；订阅导入 PreviewRequest/AgentActionProposal 允许 text 或 url 二选一，也兼容空字符串占位，至少一项非空。Clash 内容在本机解析，不进入模型请求。
+
+1.4.0 候选版新增 `/v1/update/check`、`/v1/update/download`、`/v1/update/status`，通过公开 HTTPS 清单检查与下载适用平台包；安装沿用受确认保护的 update_apply。`POST /v1/model/test` 支持仅本次验证的 model_key/model，不持久化、不启用云端对话；`POST /v1/model/key` 为设置页显式回显已存密钥，不能用于常规快照、Agent、日志、URL或浏览器持久化存储。所有端点仍需本机会话认证。

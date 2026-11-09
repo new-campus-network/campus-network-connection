@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { ThemeToggle } from './preferences.jsx';
+import React, { useEffect, useState, useRef } from 'react';
+import { NoticeDialog } from './dialog.jsx';
+import { UpdatePanel } from './updates.jsx';
 import { network, repairActionLabels, taskStates } from './desktop.jsx';
 
 function useResource(operation, refreshKey = '') {
@@ -17,61 +18,51 @@ function useResource(operation, refreshKey = '') {
 export function SettingsPanel({ onRefresh }) {
   const { data, setData, error, setError } = useResource('settings');
   const [key, setKey] = useState('');
-  const [checksum, setChecksum] = useState('');
-  const [stagedUpdate, setStagedUpdate] = useState(null);
+  const [popup,setPopup]=useState('');
+  const [connection,setConnection]=useState('未测试');
+  const testRevision=useRef(0);
+  const tested=useRef('');
+  const keyEdited=useRef(false);
+  useEffect(()=>{let current=true;network('model_key').then(value=>{if(current&&!keyEdited.current)setKey(value.model_key||'');}).catch(()=>{});return()=>{current=false;testRevision.current+=1;};},[]);
+  async function testKey(value=key,model=data?.model,force=false){
+    const signature=value+'|'+model;if(!value||!model||(!force&&tested.current===signature))return;
+    tested.current=signature;const revision=++testRevision.current;setConnection('连接测试中…');
+    try{const result=await network('test_model',{model_key:value,model});if(revision!==testRevision.current)return;
+      const ok=result.connected&&result.modelAvailable;setConnection(ok?'模型已连接':'模型未连接');if(!ok)setPopup(result.message||'模型连接失败，请检查密钥及网络。');
+    }catch{if(revision===testRevision.current){setConnection('模型未连接');setPopup('模型连接失败，请检查密钥及网络后重试。');}}
+  }
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   async function save(values) {
     setBusy(true); setError(''); setNotice('');
     try {
       setData(await network('save_settings', values));
-      setKey(''); setNotice('设置已保存。');
+      if(values.model_key===''){setKey('');tested.current='';testRevision.current+=1;setConnection('未测试');}
+      setNotice('设置已保存。');
     } catch (error) { setError(String(error)); }
     finally { setBusy(false); }
   }
   return <section className="panel">
-    <div className="panel-head"><h2>设置与隐私</h2><ThemeToggle/></div>
-    <p>个人网络助手 {data?.app_version||'开发候选'} · 本机核心免注册。下载需拥有此私有仓库访问权限。</p>
-    <button onClick={async () => { try { await network('open_release'); } catch (error) { setError(String(error)); } }}>查看 GitHub 版本与下载</button>
-    <details><summary>从私有 GitHub 下载包安装更新</summary>
-      <p>在上方版本页登录 GitHub，下载对应平台 ZIP 和 SHA-256 文件。先核对来源，再填写该文件中的64位哈希值并选择 ZIP。安装失败会恢复旧版。</p>
-      <label>ZIP 的 SHA-256<input value={checksum} onChange={event => setChecksum(event.target.value.trim())} maxLength={64}/></label>
-      <button disabled={busy || !/^[0-9a-fA-F]{64}$/.test(checksum)} onClick={async () => {
-        setBusy(true); setError('');
-        try { setStagedUpdate(await network('stage_update', { sha256: checksum })); }
-        catch (error) { setError(String(error)); }
-        finally { setBusy(false); }
-      }}>选择 ZIP 并校验</button>
-      {stagedUpdate && <><p>{stagedUpdate.current} → {stagedUpdate.version} · {stagedUpdate.message}</p>
-        <button disabled={busy} onClick={async () => {
-          setBusy(true);
-          try { const status = await network('status'); await network('confirm', { action: 'update_apply', target: 'local', params: {}, sceneRevision: status.sceneRevision }); }
-          catch (error) { setError(String(error)); }
-          finally { setBusy(false); }
-        }}>确认安装并重启</button></>}
-    </details>
+    <div className="panel-head"><h2>设置与隐私</h2></div>
+    <NoticeDialog message={popup} onClose={()=>setPopup('')}/>
+    <UpdatePanel version={data?.app_version}/>
     {data && <>
       <h3>DeepSeek 模型</h3>
-      <p>云端助手接收本轮问题和经本地脱敏的检测证据。校园密码、模型密钥和订阅令牌由本机保护。</p>
-      <p>模型密钥{data.model_key_configured ? '已配置' : '尚未配置'}，模型 {data.model}。</p>
-      <label>调用模型<select value={data.model} disabled={busy} onChange={event=>save({model:event.target.value})}>
-        {(data.supported_models||['deepseek-flash']).map(model=><option key={model} value={model}>{model}</option>)}
-      </select></label>
-      <p>连接测试核对所选模型是否可用；更换模型会影响响应时间和API费用。</p>
-      <label><input type="checkbox" checked={data.cloud_consent} disabled={busy}
-        onChange={event => save({ cloud_consent: event.target.checked })}/> 允许向 DeepSeek 发送本轮问题与脱敏证据</label>
-      <form onSubmit={event => { event.preventDefault(); save({ model_key: key }); }}>
-        <label>模型 API Key<input type="password" value={key} autoComplete="off"
-          onChange={event => setKey(event.target.value)} maxLength={512}/></label>
-        <button disabled={busy || !key}>安全保存密钥</button>
-        <button type="button" disabled={busy || !data.model_key_configured} onClick={() => save({ model_key: '' })}>删除密钥</button>
+      <form className="model-settings" onSubmit={event=>{event.preventDefault();save({model_key:key});testKey();}}>
+        <div className="model-fields">
+          <label>模型 API Key<input type="text" value={key} autoComplete="off" spellCheck={false} maxLength={512}
+            onChange={e=>{keyEdited.current=true;testRevision.current+=1;setKey(e.target.value.trim());setConnection('未测试');tested.current='';}} onBlur={()=>testKey()}/></label>
+          <label>调用模型<select value={data.model} disabled={busy} onChange={e=>{const model=e.target.value;testRevision.current+=1;setConnection('未测试');save({model});testKey(key,model);}}>
+            {(data.supported_models||['deepseek-flash']).map(model=><option key={model} value={model}>{model}</option>)}
+          </select></label>
+        </div>
+        <label><input type="checkbox" checked={data.cloud_consent} disabled={busy} onChange={e=>save({cloud_consent:e.target.checked})}/>允许向 DeepSeek 发送本轮问题与脱敏数据</label>
+        <div className="model-controls">
+          <button disabled={busy||!key}>安全保存密钥</button>
+          <button type="button" disabled={busy||!data.model_key_configured} onClick={()=>save({model_key:''})}>删除密钥</button>
+          <button type="button" disabled={!key||connection==='连接测试中…'} onClick={()=>testKey(key,data.model,true)} aria-live="polite">{connection==='未测试'?'测试模型连接':connection}</button>
+        </div>
       </form>
-      <button disabled={busy || !data.model_key_configured || !data.cloud_consent} onClick={async () => {
-        setBusy(true); setError('');
-        try { const result = await network('test_model'); setNotice(result.message); }
-        catch (error) { setError(String(error)); }
-        finally { setBusy(false); }
-      }}>测试模型连接（不上传检测记录）</button>
       <h3>数据备份与恢复</h3>
       <p>备份包含本机档案与受保护配置。凭据依赖原系统用户的钥匙串 / DPAPI，请保存在可信位置。</p>
       {data.recovery_notice && <p role="alert">{data.recovery_notice}</p>}

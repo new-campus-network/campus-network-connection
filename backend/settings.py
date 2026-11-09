@@ -71,11 +71,15 @@ def save_profile(service, body):
 
 
 def routes(service, method, path, body):
+    if path == '/v1/model/key' and method == 'POST':
+        # Explicit settings-only read; never part of settings snapshots or agent tools.
+        return {'model_key':service.secrets.get('model') if service.store.get('model_key_configured',False) else ''}
     if path == '/v1/model/test' and method == 'POST':
-        if not service.store.get('cloud_consent', False) or not service.store.get('model_key_configured', False):
+        draft=body.get('model_key')
+        if draft is None and (not service.store.get('cloud_consent', False) or not service.store.get('model_key_configured', False)):
             raise ContractError(403, 'PERMISSION_REQUIRED')
         from backend.deepseek import test_connection
-        return test_connection(service.secrets.get('model'),service.store.get('model','deepseek-flash'))
+        return test_connection(draft if draft is not None else service.secrets.get('model'),body.get('model',service.store.get('model','deepseek-flash')))
     if path == '/v1/portal/candidates' and method == 'GET':
         return {'candidates': service.portal_candidates}
     if path == '/v1/profiles/import' and method == 'POST':

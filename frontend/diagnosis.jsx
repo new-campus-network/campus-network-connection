@@ -6,7 +6,7 @@ export function DiagnosisOptions({ campus, live }) {
   const [website, setWebsite] = useState('');
   return <section className="panel">
     <h2>按症状检查</h2>
-    <form onSubmit={event => {
+    <form className="diagnosis-form" onSubmit={event => {
       event.preventDefault();
       live.start('diagnose', { symptom, ...(website ? { website } : {}) });
     }}>
@@ -15,8 +15,8 @@ export function DiagnosisOptions({ campus, live }) {
         <option value="dropouts">频繁掉线</option><option value="website">部分网站异常</option>
         {campus && <option value="auth_failure">校园认证失败</option>}
       </select></label>
-      <p><label>需要对照的公开网站（可选）<input type="url" value={website}
-        placeholder="https://example.com" maxLength={2048} onChange={event => setWebsite(event.target.value)}/></label></p>
+      <label>需要对照的公开网站（可选）<input type="url" value={website}
+        placeholder="https://example.com" maxLength={2048} onChange={event => setWebsite(event.target.value)}/></label>
       <p>检查本机接入信息、默认网关、系统 DNS 和外网响应。指定网站独立验证，结果按目标区分。</p>
       <button disabled={live.blocked}>运行所选检查</button>
     </form>
@@ -103,7 +103,7 @@ function LanSpeedServer({ sceneRevision }) {
       if(result)setState((await network('proxy')).lan_speed);
     } catch(error){setError(String(error));} finally{setBusy(false);}
   }
-  return <section aria-label="内网测速服务"><h3>让另一台设备测试到这台电脑</h3>
+  return <section className="lan-server" aria-label="内网测速服务">
     <p>仅开放临时测速端口，不共享文件。30 分钟自动关闭；退出应用立即关闭。系统防火墙可能需要你允许可信局域网入站连接。</p>
     {state?.running ? <><p>测速地址：<code>{state.url}</code></p><p>临时配对码：<code>{state.pairing_code}</code></p>
       <button disabled={busy} onClick={()=>change('lan_server_stop')}>关闭内网测速服务</button></>

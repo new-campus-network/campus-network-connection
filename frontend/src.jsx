@@ -140,12 +140,12 @@ function App({ desktop }) {
       </nav>
       </>}
       <div className="sidebar-bottom">
-        <div className="scene-label">网络场景</div>
+        {desktop&&<button className="sidebar-quick" onClick={()=>network('show_quick')}>快捷窗口</button>}<div className="scene-label">网络场景</div>
           <div className="switch" role="group" aria-label="网络场景">
             <button aria-pressed={scene === 'home'} disabled={desktop && (!live.status || live.busy)} onClick={() => selectScene('home')}><House size={16}/> 家庭网络</button>
             <button aria-pressed={campus} disabled={desktop && (!live.status || live.busy)} onClick={() => selectScene('campus')}><GraduationCap size={17}/> 校园网络</button>
           </div>
-        <div className="sidebar-note"><ShieldCheck size={17}/><div><strong>本地工作区</strong><span>{desktop ? '本机服务' : '模拟数据 · 界面评审'}</span></div></div>
+        <div className="sidebar-note"><ShieldCheck size={17}/><div><strong>本地工作区</strong><span>{desktop ? '本机服务' : '模拟数据 · 界面评审'}</span></div><ThemeToggle/></div>
       </div>
     </aside>
 
@@ -153,7 +153,7 @@ function App({ desktop }) {
       {quick&&<nav className="quick-nav" aria-label="快捷窗口"><button onClick={()=>setPage('overview')}>网络状态</button><button onClick={()=>setPage('agent')}>助手</button><button onClick={()=>setPage('speed')}>测速</button><button onClick={()=>network('open_main',{page})}>完整窗口 ↗</button><button aria-label="关闭快捷窗口" onClick={()=>network('hide_quick')}>×</button></nav>}
       <header className="topbar">
         <div className="breadcrumb">工作区 <ChevronRight size={14}/> <strong>{title}</strong></div>
-        {desktop&&!quick&&<button className="theme-toggle" onClick={()=>network('show_quick')}>快捷窗口</button>}<ThemeToggle/><span className="preview"><span/> {desktop ? '本机运行' : '界面预览'}</span>
+        {quick&&<ThemeToggle/>}<span className="preview"><span/> {desktop ? '本机运行' : '界面预览'}</span>
       </header>
       <div className="content">
         {desktop && live.error && <div className="callout" role="alert">

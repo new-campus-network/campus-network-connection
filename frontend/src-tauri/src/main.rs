@@ -304,7 +304,11 @@ async fn network(
                     service.request(Method::POST, "/v1/update/stage", Some(json!({"path":path,"sha256":hash})))
                 } else { Ok(Value::Null) }
             }
-            "test_model" => service.request(Method::POST, "/v1/model/test", Some(json!({}))),
+            "update_check" => service.request(Method::POST,"/v1/update/check",Some(json!({}))),
+            "update_download" => service.request(Method::POST,"/v1/update/download",Some(json!({}))),
+            "update_status" => service.request(Method::GET,"/v1/update/status",None),
+            "test_model" => service.request(Method::POST, "/v1/model/test", Some(payload)),
+            "model_key" => service.request(Method::POST, "/v1/model/key", Some(json!({}))),
             "settings" => service.request(Method::GET, "/v1/settings", None),
             "save_settings" => {
                 let result = service.request(Method::PUT, "/v1/settings", Some(payload))?;
