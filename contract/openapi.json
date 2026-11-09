@@ -1101,6 +1101,23 @@
           }
         }
       }
+    },
+    "/v1/activity": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Validated operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/ExtensionResponse"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getActivity"
+      }
     }
   },
   "security": [

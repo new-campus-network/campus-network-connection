@@ -36,7 +36,7 @@ IMPACTS = {
     'engine_start': '开启本机 HTTP/SOCKS 代理端口；仅使用主动配置该端口的应用。',
     'engine_stop': '关闭本机代理端口；使用该端口的应用将中断连接。',
     'node_switch': '切换出口节点并检测；失败时恢复原节点。',
-    'subscription_import': '导入 VLESS/Hysteria2 节点。原始订阅和凭据仅安全保存在本机。',
+    'subscription_import': '导入 Clash / VLESS / Hysteria2 节点。原始订阅和凭据仅安全保存在本机。',
     'sharing_start': '开放局域网 HTTP/PAC 代理数据入口。新客户端须逐台批准；不开放应用管理。',
     'sharing_stop': '停止共享并关闭所有现有客户端连接。',
     'sharing_approve': '允许指定局域网 IP 使用共享；IP 可能在重新联网后变更。',
@@ -172,7 +172,11 @@ class ProxyControl:
                         operation['state'] = 'cancelled'
                         operation['message']='已请求取消；系统授权阶段可能已完成部分修改，请复测或使用恢复原设置。'
                         outcome = 'cancelled'
-                    except Exception:
+                    except Exception as error:
+                        if __import__('os').environ.get('CNM_TEST_DATA_DIR'):
+                            import traceback, sys
+                            print(type(error).__name__, file=sys.stderr)
+                            traceback.print_tb(error.__traceback__, file=sys.stderr)
                         operation['state'] = 'failed'
                         operation['message'] = '操作未完成，请检查网络、订阅格式或系统授权后重试。'
                     finally:

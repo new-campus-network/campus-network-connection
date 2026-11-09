@@ -374,6 +374,10 @@ class NetworkService:
                 self.transition(task, "succeeded" if result == "normal" else "partial")
 
     def route(self, method, path, body):
+        if (method,path)==('GET','/v1/activity'):
+            task=next((row for row in reversed(list(self.tasks.values())) if row['sceneRevision']==self.revision),None)
+            return 200,'ExtensionResponse',{'status':self.status(),'task':task}
+
         if path == '/v1/repairs/retest' and method == 'POST':
             from backend.repair_journeys import retest
             return 202,'TaskResponse',retest(self,body)

@@ -149,3 +149,5 @@ PYTHON_BIN="$(pwd)/.venv/bin/python" ./scripts/build_macos.sh
 ## License
 
 MIT（详见 LICENSE，保留原作者 Bigsk 版权声明）
+
+本地 1.3.0 候选版正在验证六项界面与代理导入改进，详见 [Bug 修复与验收](docs/个人网络助手-Bug修复与验收-v1.md)。公开官网仍为已发布版本。

@@ -770,14 +770,32 @@
                 "url": {
                   "type": "string",
                   "maxLength": 2048,
-                  "pattern": "^https://"
+                  "pattern": "^(https://|$)"
                 }
               },
-              "required": [
-                "text",
-                "url"
-              ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "url"
+                  ],
+                  "properties": {
+                    "url": {
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
             },
             "sceneRevision": {
               "type": "integer",
@@ -2330,14 +2348,32 @@
                 "url": {
                   "type": "string",
                   "maxLength": 2048,
-                  "pattern": "^https://"
+                  "pattern": "^(https://|$)"
                 }
               },
-              "required": [
-                "text",
-                "url"
-              ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "url"
+                  ],
+                  "properties": {
+                    "url": {
+                      "minLength": 1
+                    }
+                  }
+                }
+              ]
             },
             "sceneRevision": {
               "type": "integer",

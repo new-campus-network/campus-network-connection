@@ -34,6 +34,13 @@ export function useDesktopNetwork(enabled) {
     if (enabled) refresh().catch(error => setError(String(error)));
   }, [enabled]);
 
+  useEffect(()=>{
+    if(!enabled)return;
+    let current=true,reading=false;
+    const poll=async()=>{if(reading)return;reading=true;try{const value=await network('activity');if(current && (!statusRef.current||value.status.sceneRevision>=statusRef.current.sceneRevision)){const changed=statusRef.current?.sceneRevision!==value.status.sceneRevision;commitStatus(value.status);if(value.task?.sceneRevision===value.status.sceneRevision)setTask(value.task);if(changed){const next=await network('capabilities');if(current&&statusRef.current?.sceneRevision===value.status.sceneRevision)setCapabilities(next.capabilities);}}}catch{/* Primary operations surface service failures. */}finally{reading=false;}};
+    const timer=setInterval(poll,1500);poll();return()=>{current=false;clearInterval(timer);};
+  },[enabled]);
+
   useEffect(() => {
     if (!task) return;
     if (!activeTask(task)) {
@@ -158,4 +165,20 @@ export function useDesktopNetwork(enabled) {
       }
     }),
   };
+}
+
+// Confirmation acknowledges scheduling; only the matching terminal operation is success.
+export async function waitOperation(result, timeoutMs=30000) {
+  const id=result?.result?.operationId;
+  if(!id)return result;
+  const deadline=Date.now()+timeoutMs;
+  while(Date.now()<deadline){
+    const data=await network('proxy');
+    if(data.operation?.id===id){
+      if(data.operation.state==='succeeded')return result;
+      if(['failed','cancelled'].includes(data.operation.state))throw new Error('操作未完成');
+    }
+    await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  throw new Error('操作仍在处理中，请查看代理页面');
 }

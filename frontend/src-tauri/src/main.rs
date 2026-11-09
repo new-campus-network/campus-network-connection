@@ -223,6 +223,29 @@ async fn network(
 ) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         use reqwest::Method;
+        if operation=="window_theme" {
+            let theme=if payload["dark"].as_bool().unwrap_or(false){tauri::Theme::Dark}else{tauri::Theme::Light};
+            for window in app.webview_windows().values(){let _=window.set_theme(Some(theme.clone()));}
+            return Ok(json!({"applied":true}));
+        }
+        if operation=="show_quick" {
+            if let Some(quick)=app.get_webview_window("quick") {let _=quick.show();let _=quick.set_focus();}
+            return Ok(json!({"shown":true}));
+        }
+        if operation=="hide_quick" {
+            if let Some(quick)=app.get_webview_window("quick") { let _=quick.hide(); }
+            return Ok(json!({"hidden":true}));
+        }
+        if operation=="open_main" {
+            let page=payload["page"].as_str().unwrap_or("overview");
+            if !["overview","diagnosis","speed","proxy","history","agent","settings"].contains(&page) {return Err("未知页面".into());}
+            if let Some(main)=app.get_webview_window("main") {
+                let _=main.show();let _=main.set_focus();
+                let value=serde_json::to_string(page).map_err(|_| "无法打开页面")?;
+                let _=main.eval(format!("window.dispatchEvent(new CustomEvent('network-navigate',{{detail:{value}}}));"));
+            }
+            return Ok(json!({"opened":true}));
+        }
         let manager = app.state::<ManagedSidecar>();
         if operation == "restart_backend" {
             if !app.dialog().message("重启本机服务会取消当前任务并停止代理与共享。校园守护仅按已保存的授权和网络绑定恢复。").parent(&window).buttons(MessageDialogButtons::OkCancel).blocking_show() { return Ok(Value::Null); }
@@ -253,6 +276,7 @@ async fn network(
             "agent_progress" => service.request(Method::GET,"/v1/agent/progress",None),
             "retest_repair" => service.request(Method::POST,"/v1/repairs/retest",Some(payload)),
             "proxy" => service.request(Method::GET, "/v1/proxy", None),
+            "activity" => service.request(Method::GET, "/v1/activity", None),
             "status" => service.request(Method::GET, "/v1/status", None),
             "capabilities" => service.request(Method::GET, "/v1/capabilities", None),
             "export_data_backup" => {
@@ -390,11 +414,11 @@ fn main() {
         }))
         .manage(BundleSmoke(report))
         .on_page_load(move |webview, payload| {
-            if std::env::var_os("CNM_UPDATE_HEALTH").is_some() && payload.event() == tauri::webview::PageLoadEvent::Finished {
+            if std::env::var_os("CNM_UPDATE_HEALTH").is_some() && webview.label()=="main" && payload.event() == tauri::webview::PageLoadEvent::Finished {
                 let _ = webview.eval(r#"window.__TAURI_INTERNALS__.invoke('network',{operation:'status',payload:{}})
                     .then(value=>window.__TAURI_INTERNALS__.invoke('update_health_result',{passed:Number.isInteger(value.sceneRevision)}));"#);
             }
-            if smoke && payload.event() == tauri::webview::PageLoadEvent::Finished {
+            if smoke && webview.label()=="main" && payload.event() == tauri::webview::PageLoadEvent::Finished {
                 webview
                     .eval(
                         &r#"window.__TAURI_INTERNALS__.invoke('network', {operation: 'status', payload: {}})
@@ -444,7 +468,20 @@ fn main() {
             let quit = MenuItem::with_id(app, "quit", "退出并停止后台服务", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
             let mut tray = tauri::tray::TrayIconBuilder::with_id("networkdesk")
-                .tooltip("个人网络助手").menu(&menu)
+                .tooltip("个人网络助手").menu(&menu).show_menu_on_left_click(false)
+                .on_tray_icon_event(|tray,event| {
+                    if let tauri::tray::TrayIconEvent::Click { button:tauri::tray::MouseButton::Left, button_state:tauri::tray::MouseButtonState::Up, position,.. }=event {
+                        if let Some(quick)=tray.app_handle().get_webview_window("quick") {
+                            if quick.is_visible().unwrap_or(false) {let _=quick.hide();}
+                            else {
+                                let scale=quick.scale_factor().unwrap_or(1.0);
+                                let mut x=position.x-230.0*scale;let mut y=position.y+12.0*scale;
+                                if let Ok(Some(monitor))=quick.current_monitor(){let origin=monitor.position();let size=monitor.size();x=x.max(origin.x as f64).min((origin.x as f64+size.width as f64-460.0*scale).max(origin.x as f64));y=y.max(origin.y as f64).min((origin.y as f64+size.height as f64-680.0*scale).max(origin.y as f64));}
+                                let _=quick.set_position(tauri::PhysicalPosition::new(x as i32,y as i32));let _=quick.show();let _=quick.set_focus();
+                            }
+                        }
+                    }
+                })
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(window) = app.get_webview_window("main") {
@@ -460,6 +497,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label()=="quick" {
+                if let tauri::WindowEvent::CloseRequested {api,..}=event {api.prevent_close();let _=window.hide();}
+
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.state::<DesktopPreferences>().close_to_tray.load(Ordering::Relaxed) {
                     api.prevent_close();

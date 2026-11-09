@@ -8,6 +8,8 @@ import {
   Gauge, MessageCircle, Settings, Share2,
 } from 'lucide-react';
 import './style.css';
+import { ThemeToggle } from './preferences.jsx';
+import { network } from './desktop.jsx';
 import { AgentChat, FeatureSections, TaskEvidence } from './workspace.jsx';
 import { SettingsPanel, ProfilesPanel, HistoryPanel, CampusSessions } from './settings.jsx';
 import { ProxyPanel, ProxySummary } from './proxy.jsx';
@@ -51,7 +53,10 @@ function App({ desktop }) {
     const saved = localStorage.getItem('network-preview-scene');
     return saved === 'home' || saved === 'campus' ? saved : null;
   });
-  const [page, setPage] = useState('overview');
+  const quick=new URLSearchParams(window.location.search).get('quick')==='1';
+  const [page, setPage] = useState(quick?'agent':'overview');
+  useEffect(()=>{const navigate=event=>{if(navigation.some(([id])=>id===event.detail))setPage(event.detail);};window.addEventListener('network-navigate',navigate);return()=>window.removeEventListener('network-navigate',navigate);},[]);
+  useEffect(()=>{if(!quick)return;const close=event=>{if(event.key==='Escape')network('hide_quick');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[quick]);
   const [agentSource, setAgentSource] = useState(null);
   const [task, setTask] = useState(null);
   const [history, setHistory] = useState([]);
@@ -122,7 +127,7 @@ function App({ desktop }) {
     ? [...navigation.slice(0, 2), ['campus', '校园连接', GraduationCap], ...navigation.slice(2)]
     : navigation;
   const title = scene ? pages.find(([id]) => id === page)?.[1] : '选择网络场景';
-  return <div className="shell">
+  return <div className={`shell ${quick?'quick-shell':''}`}>
     <aside className="sidebar">
       <div className="brand"><img className="brand-mark" src="/network-desk.svg" width="40" height="40" alt="个人网络助手图标"/><div>个人网络助手<small>NETWORK DESK</small></div></div>
       {scene && <>
@@ -145,9 +150,10 @@ function App({ desktop }) {
     </aside>
 
     <main>
+      {quick&&<nav className="quick-nav" aria-label="快捷窗口"><button onClick={()=>setPage('overview')}>网络状态</button><button onClick={()=>setPage('agent')}>助手</button><button onClick={()=>setPage('speed')}>测速</button><button onClick={()=>network('open_main',{page})}>完整窗口 ↗</button><button aria-label="关闭快捷窗口" onClick={()=>network('hide_quick')}>×</button></nav>}
       <header className="topbar">
         <div className="breadcrumb">工作区 <ChevronRight size={14}/> <strong>{title}</strong></div>
-        <span className="preview"><span/> {desktop ? '本机运行' : '界面预览'}</span>
+        {desktop&&!quick&&<button className="theme-toggle" onClick={()=>network('show_quick')}>快捷窗口</button>}<ThemeToggle/><span className="preview"><span/> {desktop ? '本机运行' : '界面预览'}</span>
       </header>
       <div className="content">
         {desktop && live.error && <div className="callout" role="alert">
@@ -202,14 +208,6 @@ function App({ desktop }) {
               : <button className="primary" disabled={live.blocked || !live.available('diagnose')} onClick={() => start()}>{diagnosis ? '运行复测' : '开始网络检查'}</button>}
           </div>
           {diagnosis ? <TaskEvidence task={diagnosis}/> : <p>检查默认网关和外网连通性。</p>}
-        </section>}
-        {desktop && page === 'speed' && <section className="panel">
-          <div className="panel-head"><h2>本机测速</h2>
-            {activeTask(speed)
-              ? <button className="secondary" disabled={live.busy} onClick={live.cancel}>取消测速</button>
-              : null}
-          </div>
-          {speed ? <TaskEvidence task={speed}/> : <p>请在下方选择互联网或内网测速，确认测试条件和流量预算后开始。</p>}
         </section>}
         {!desktop && page === 'diagnosis' && <section className="panel">
           <div className="panel-head"><div><span className="eyebrow">QUICK CHECK</span><h2>{task ? (task.retest ? '网络复测' : '无法上网检查') : '从一次快速检查开始'}</h2></div>

@@ -135,6 +135,12 @@ def _parse_hysteria2(uri, index):
 
 
 def parse_subscription(raw):
+    if isinstance(raw, str) and (re.search(r"(?m)^\s*proxies\s*:", raw) or raw.lstrip().startswith("{")):
+        from backend.clash_import import parse_clash
+        try:
+            return parse_clash(raw)
+        except (ValueError, __import__("yaml").YAMLError):
+            raise SubscriptionError("Clash配置无效；请检查节点、端口及必要凭据（不支持锚点/远程providers）") from None
     nodes = []
     rejected = 0
     for index, uri in enumerate(decode_subscription(raw), 1):
@@ -213,7 +219,9 @@ def protocol_labels(allow_types):
 def _yaml_value(value):
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, int):
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False, allow_nan=False)
+    if isinstance(value, (int, float)):
         return str(value)
     return json.dumps(str(value), ensure_ascii=False)
 

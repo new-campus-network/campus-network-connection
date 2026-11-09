@@ -34,3 +34,5 @@ Mock 中诊断任务完成表示探针产出了结论，异常与正常由证据
 实际服务已提供场景、任务、诊断/测速、校园、代理/共享、报告/历史、设置、备份/更新与Agent接口，以OpenAPI及Schema为准。新增`POST /v1/repairs/retest`关联修复与复测；`GET /v1/agent/progress`展示当前场景工具执行进度。Agent工具目录包含能力、脱敏业务状态、证据、报告、受控提案及配置导航；目录不是系统操作授权。
 
 `python contract/verify.py`检查契约；`python -m unittest discover -s backend`检查实际服务；`python scripts/evaluate_network_agent.py`运行固定Agent评测。Mock不访问真实网络、模型或系统设置。平台权限、最终安装包、移动端签名、真实校园和两设备内网测速仍分别验收。0.3新增字段优先兼容，模型枚举约束、复测请求等变更要求同步消费者；不能把G0消费者直接当成完整兼容客户端。
+
+1.3.0 候选版新增 GET /v1/activity，供主窗口与快捷窗口共享当前场景任务及状态；订阅导入 PreviewRequest/AgentActionProposal 允许 text 或 url 二选一，也兼容空字符串占位，至少一项非空。Clash 内容在本机解析，不进入模型请求。

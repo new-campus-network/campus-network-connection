@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { network, repairActionLabels, taskStates } from './desktop.jsx';
+import { network, repairActionLabels, taskStates, activeTask } from './desktop.jsx';
 
 export function DiagnosisOptions({ campus, live }) {
   const [symptom, setSymptom] = useState('no_internet');
@@ -24,6 +24,12 @@ export function DiagnosisOptions({ campus, live }) {
 }
 
 export function SpeedOptions({ live }) {
+  const task=[live.task,...live.history].find(item=>item?.kind==='speed' && item.sceneRevision===live.status?.sceneRevision);
+  const running=activeTask(task);
+  const [now,setNow]=useState(Date.now());
+  useEffect(()=>{if(!running)return;const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[running,task?.taskId]);
+  const metric=prefix=>task?.evidence?.find(item=>item.targetLabel.startsWith(prefix))?.measurement;
+  const elapsed=task?.createdAt?Math.max(0,Math.floor((now-new Date(task.createdAt).getTime())/1000)):0;
   const [server, setServer] = useState('https://speed.cloudflare.com');
   const [mode, setMode] = useState('internet');
   const [lanServer, setLanServer] = useState('');
@@ -32,9 +38,20 @@ export function SpeedOptions({ live }) {
   const [budget, setBudget] = useState(2000000);
   const [location, setLocation] = useState('');
   const [consent, setConsent] = useState(false);
-  return <section className="panel">
-    <h2>测速条件与对照</h2>
-    <form onSubmit={event => {
+  return <section className="panel speed-studio">
+    <div className="panel-head"><div><span className="eyebrow">SPEED & QUALITY</span><h2>了解你的连接速度</h2></div><span className="badge">{mode==='lan'?'设备间内网':'互联网'}</span></div>
+    <div className="speed-dashboard">
+      <div className="speed-display"><span>{running?'正在测量 · '+elapsed+' 秒':task?taskStates[task.state]:'准备好，开始测速'}</span><strong>{metric('下载')??metric('内网下载')??'—'}<small>Mbps · 下载</small></strong>
+        <p>{running?'正在获取真实结果，不显示估算网速或虚构百分比。':'确认范围与流量预算，点击开始。'}</p>
+        {running?<button type="button" disabled={live.busy} onClick={live.cancel}>取消本次测速</button>:<button className="primary" type="submit" form="speed-test-form" disabled={live.blocked||!consent}>开始测速</button>}
+      </div>
+      <div className="speed-metrics">{[['下载',metric('下载')??metric('内网下载'),'Mbps'],['上传',metric('上传')??metric('内网上传'),'Mbps'],['延迟',metric('延迟'),'ms'],['抖动',metric('抖动'),'ms']].map(([label,value,unit])=><div className="metric-tile" key={label}><span>{label}</span><strong>{value==null?'—':Number(value).toFixed(2)} <small>{unit}</small></strong></div>)}</div>
+    </div>
+    <div className="speed-progress" aria-live="polite"><label htmlFor="speed-progress">{running?'测速进行中 · 最长60秒':task?taskStates[task.state]:'等待开始'}</label>
+      {running?<progress id="speed-progress" aria-label="测速进行中，等待测量返回"/>:<progress id="speed-progress" value={task?.state==='succeeded'?100:0} max="100"/>}
+    </div>
+    <h3>本次测试条件</h3>
+    <form id="speed-test-form" onSubmit={event => {
       event.preventDefault();
       if (consent) {
         live.start('speed', { network:mode, server:mode==='lan'?lanServer:server, path:mode==='lan'?'current':path, budget_bytes: budget, location, ...(mode==='lan'?{pairing_code:code}:{}) });
@@ -62,10 +79,11 @@ export function SpeedOptions({ live }) {
         onChange={event => setLocation(event.target.value)}/></label></p>
       <p><label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)}/>
         同意本次测速流量，最长运行 60 秒，可随时取消</label></p>
-      <button disabled={live.blocked || !consent}>按以上条件测速</button>
+      <button className="primary" disabled={live.blocked || !consent}>{running?'正在测速…':'确认条件并开始测速'}</button>
     </form>
     {mode==='lan' ? <p>内网结果包含下载、上传、HTTP往返延迟、抖动和负载延迟。它不代表宽带速度；不测 ICMP 丢包。建议使用 15 MB 或更大预算对照房间与网线差异。路由器开启客户端隔离时，设备可能无法互通。</p> : <p>丢包使用固定目标 1.1.1.1 的 10 个 ICMP 样本；ICMP 走系统路由，不通过 HTTP 代理；网络不允许 ICMP 时请结合其他证据判断。负载延迟采用 TCP/TLS 计时。</p>}
-    <LanSpeedServer sceneRevision={live.status?.sceneRevision}/>
+    {task&&<details><summary>完整测量证据与条件</summary>{task.evidence.map(item=><p key={item.evidenceId}>{item.targetLabel}：{item.measurement==null?'未获得有效样本':item.measurement.toFixed(2)+' '+item.unit}</p>)}{task.nextSteps.map(step=><p key={step}>{step}</p>)}</details>}
+    <details><summary>让另一台设备测试到这台电脑</summary><LanSpeedServer sceneRevision={live.status?.sceneRevision}/></details>
   </section>;
 }
 

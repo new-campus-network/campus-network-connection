@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ModelPicker } from './preferences.jsx';
+import { waitOperation, network } from './desktop.jsx';
+import { proxyInput } from './proxy-input.mjs';
 import { activeTask, observations, taskNames, taskStates } from './desktop.jsx';
 
 export function TaskEvidence({ task, children }) {
@@ -62,7 +65,16 @@ export function FeatureSections({ page, campus, desktop }) {
 
 export function AgentChat({ context, pageContext, task, latestResult, onCheck, onCancel, onSettings, onNavigate, live, liveTask }) {
   const [draft, setDraft] = useState('');
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessageState] = useState([]);
+  const channel=useRef(null);const messagesRef=useRef(messages);messagesRef.current=messages;
+  const setMessages=update=>setMessageState(previous=>{const next=typeof update==='function'?update(previous):update;channel.current?.postMessage({type:'state',messages:next});return next;});
+  useEffect(()=>{
+    if(!live?.status?.sceneRevision || typeof BroadcastChannel==='undefined')return;
+    const bus=new BroadcastChannel('network-chat-'+live.status.sceneRevision);channel.current=bus;
+    bus.onmessage=event=>{if(event.data?.type==='request')bus.postMessage({type:'state',messages:messagesRef.current});else if(event.data?.type==='state'&&Array.isArray(event.data.messages))setMessageState(event.data.messages.slice(-50));};
+    bus.postMessage({type:'request'});return()=>{channel.current=null;bus.close();};
+  },[live?.status?.sceneRevision]);
+  const [localPending,setLocalPending]=useState(false);
   const [repairChoice, setRepairChoice] = useState(null);
   const log = useRef(null);
   const running = task?.status === 'running';
@@ -73,7 +85,20 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
   }, [messages, task, repairChoice, liveTask]);
 
   async function ask(question, diagnosisRequested = false) {
+    if(localPending)return;
     if (live) {
+      const configuration=proxyInput(question);
+      if(configuration){
+        setDraft('');setLocalPending(true);
+        try{
+          const result=await network('confirm',{action:'subscription_import',target:'local',params:{text:"",url:"",...configuration},sceneRevision:live.status.sceneRevision});
+          if(result)await waitOperation(result);
+          setMessages(previous=>[...previous,{question:'[代理信息已在本机解析，未发送模型]',reply:result?'代理节点已导入。可到“代理与共享”查看节点并确认启动；本次未自动启用系统代理或TUN。':'已取消代理导入，原配置保持不变。',source:'local'}]);
+        }catch{
+          setMessages(previous=>[...previous,{question:'[本机代理导入]',reply:'导入未完成。请检查Clash格式、订阅地址，或先停止正在运行的代理再重试。原节点保留。',source:'local'}]);
+        }finally{setLocalPending(false);}
+        return;
+      }
       const reply = await live.ask(question, diagnosisRequested, pageContext);
       if (reply) {
         setMessages(previous => [...previous, { question, reply: reply.text, source: reply.source, proposals: reply.proposals, navigationRequests:reply.navigationRequests,retestRequests:reply.retestRequests, toolTrace:reply.toolTrace }]);
@@ -90,11 +115,12 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
 
   return <section className="panel agent-chat" aria-labelledby="agent-title">
     <header className="panel-head">
-      <div><h2 id="agent-title">网络助手对话</h2><p>{context} · {live ? '本机服务' : '模拟数据'}</p></div>
+      <div><span className="eyebrow">NETWORK COPILOT</span><h2 id="agent-title">网络助手</h2><p>{context} · {live ? '本机服务' : '模拟数据'}</p></div>
+      {live && <ModelPicker disabled={live.chatPending||localPending} onSettings={onSettings}/>}
       {!live && <button className="secondary" onClick={onSettings}>模型未连接 · 前往设置</button>}
     </header>
     <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
-      <p><strong>网络助手</strong> 你可以问我当前网络状态，或在这里查看检测、修复确认和复测。{!live && '当前对话使用本地规则演示。'}</p>
+      <p className="agent-intro"><strong>今天有什么网络问题？</strong><br/>你可以描述故障、运行检查，或粘贴Clash配置、订阅链接，在本机完成导入。{!live && '当前对话使用本地规则演示。'}</p>
       {messages.map(({ question, reply, source, proposals, navigationRequests, retestRequests, toolTrace }, index) => <React.Fragment key={index}>
         <p className="chat-user"><strong>你</strong> {question}</p>
         <p><strong>{source === 'deepseek' ? 'DeepSeek' : source ? '本地助手' : '网络助手'}</strong> {reply}</p>
@@ -129,7 +155,7 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
         {task.status === 'issue' && !repairPending && <p>已跳过本次修复。</p>}
       </div>}
     </div>
-    <div className="chat-compose">
+    <div className="chat-compose">{localPending&&<p role="status">正在本机导入代理信息，请查看确认窗口…</p>}
       <div className="chat-actions">
         <button className="secondary" disabled={live?.blocked} onClick={() => ask('当前网络状态怎么样？')}>查询网络状态</button>
         <button className="secondary" disabled={live ? live.blocked || !live.available('diagnose') : running} onClick={() => onCheck(false)}>运行网络检测</button>
@@ -138,10 +164,10 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
       </div>
       <form onSubmit={event => {
         event.preventDefault();
-        if (draft.trim() && !live?.blocked) ask(draft.trim());
+        if (draft.trim() && !live?.blocked && !localPending) ask(draft.trim());
       }} className="chat-form">
-        <input aria-label="描述网络问题" placeholder="描述你遇到的网络问题…" maxLength={4000} value={draft} onChange={event => setDraft(event.target.value)}/>
-        <button className="primary" disabled={!draft.trim() || live?.blocked}>发送</button>
+        <textarea rows={3} aria-label="描述网络问题或粘贴代理配置" placeholder="描述网络问题，或粘贴 Clash 配置 / 代理订阅…" maxLength={50000} value={draft} onChange={event => setDraft(event.target.value)}/>
+        <button className="primary" disabled={!draft.trim() || live?.blocked || localPending}>发送</button>
       </form>
     </div>
   </section>;

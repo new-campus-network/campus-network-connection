@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ThemeToggle } from './preferences.jsx';
 import { network, repairActionLabels, taskStates } from './desktop.jsx';
 
 function useResource(operation, refreshKey = '') {
@@ -29,7 +30,7 @@ export function SettingsPanel({ onRefresh }) {
     finally { setBusy(false); }
   }
   return <section className="panel">
-    <h2>设置与隐私</h2>
+    <div className="panel-head"><h2>设置与隐私</h2><ThemeToggle/></div>
     <p>个人网络助手 {data?.app_version||'开发候选'} · 本机核心免注册。下载需拥有此私有仓库访问权限。</p>
     <button onClick={async () => { try { await network('open_release'); } catch (error) { setError(String(error)); } }}>查看 GitHub 版本与下载</button>
     <details><summary>从私有 GitHub 下载包安装更新</summary>

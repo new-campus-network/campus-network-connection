@@ -1,6 +1,7 @@
 """DeepSeek chat integration with locally enforced diagnostic tool permissions."""
 
 import json
+import re
 from copy import deepcopy
 import ssl
 import time
@@ -81,6 +82,10 @@ def _chat_impl(service, prompt, *, key=None, diagnosis_requested=False, task_ids
         turn = AgentTurn(service, diagnosis_requested=diagnosis_requested, task_ids=task_ids,cancelled=cancelled)
         selected_model=service.store.get("model","deepseek-flash")
     if on_turn: on_turn(turn)
+    # Direct API callers receive the same credential boundary as the desktop composer.
+    if re.search(r'(?im)(?:\b(?:vless|hy2|hysteria2|ss|vmess|trojan|socks5)://|^\s*(?:proxies|proxy-providers|password|uuid)\s*:|https?://[^\s/]+:[^\s/]+@)',prompt) or (re.search(r'https://',prompt) and re.search(r'导入|订阅|代理|clash',prompt,re.I)):
+        return {'text':'检测到代理配置信息，未发送云端。请使用对话框本机导入或打开代理设置。','source':'local','evidenceIds':[],'taskIds':[],'proposals':[],
+                'navigationRequests':[{'page':'proxy','label':'打开本机代理导入'}],'retestRequests':[],'toolTrace':[]}
     deadline=time.monotonic()+60
     status = turn.call("read_status", {})
     evidence_ids = set()

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { network } from './desktop.jsx';
+import { network, waitOperation } from './desktop.jsx';
 
 export function ProxyPanel({ sceneRevision, onCheck }) {
   const [data, setData] = useState(null);
@@ -21,8 +21,8 @@ export function ProxyPanel({ sceneRevision, onCheck }) {
   async function action(action, params = {}) {
     setBusy(true); setError(''); setNotice('');
     try {
-      const result = await network('confirm', { action, target: 'local', params, sceneRevision });
-      if (result) { setNotice('操作完成。'); if (action === 'subscription_import') { setText(''); setUrl(''); } }
+      const result = await network('confirm', { action, target: 'local', params: action === 'subscription_import' ? {text:'',url:'',...params} : params, sceneRevision });
+      if (result) { if(action === 'subscription_import')await waitOperation(result); setNotice('操作完成。'); if (action === 'subscription_import') { setText(''); setUrl(''); } }
       else setNotice('已取消。');
       await refresh();
     } catch (error) { setError(String(error)); }
@@ -40,7 +40,7 @@ export function ProxyPanel({ sceneRevision, onCheck }) {
       <button disabled={busy || !data.engine.installed || data.engine.running} onClick={() => action('tun_start')}>启用透明代理（管理员授权）</button>
       <button disabled={busy || !data.engine.installed || data.engine.running} onClick={() => action('engine_start')}>启动本机端口</button>
       <button disabled={busy || !data.engine.running} onClick={() => action('engine_stop')}>停止代理</button>
-      <h3>节点订阅</h3><p>支持 VLESS / Hysteria2 URI 列表及 Base64 订阅。导入前停止引擎；导入失败保留旧节点。</p>
+      <h3>Clash 一键导入</h3><label className="file-import">选择 Clash 配置文件<input type="file" accept=".yaml,.yml,.json,.txt" disabled={busy||data.engine.running} onChange={async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(file.size>50000){setError("文件需小于50KB");return;}try{await action("subscription_import",{text:await file.text()});}catch{setError("无法读取配置文件");}}}/></label><h3>节点订阅</h3><p>支持 Clash YAML/JSON（SS、VMess、Trojan、VLESS、Hysteria2、HTTP、SOCKS5）、VLESS/Hysteria2 URI 与 Base64 订阅。仅导入节点，不执行原配置的规则、脚本或远程 providers。导入前停止引擎；导入失败保留旧节点。</p>
       <label>HTTPS 订阅地址<input type="password" autoComplete="off" value={url} maxLength={2048} onChange={e => setUrl(e.target.value)}/></label>
       <label>或粘贴节点列表<textarea value={text} maxLength={50000} onChange={e => setText(e.target.value)} autoComplete="off"/></label>
       <button disabled={busy || data.engine.running || (!url && !text)} onClick={() => action('subscription_import', url ? { url } : { text })}>导入 / 更新订阅</button>
