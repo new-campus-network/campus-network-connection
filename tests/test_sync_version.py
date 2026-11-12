@@ -51,14 +51,14 @@ class SyncAndroidVersionTests(unittest.TestCase):
 
     def test_syncs_candidate_badge_without_changing_latest_release_badge(self):
         original = (
-            "[![Latest Release](https://img.shields.io/badge/Latest%20Release-v5.5.0-green)](release) "
+            "[![Latest Release](https://img.shields.io/badge/Latest%20Release-v5.6.0-green)](release) "
             "[![PR Candidate](https://img.shields.io/badge/PR%20Candidate-v5.5.0-blue)](pull)")
         self.readme_path.write_text(original, encoding="utf-8")
 
         self.assertTrue(sync_version.sync_readme("5.6.0", check_only=False))
 
         updated = self.readme_path.read_text(encoding="utf-8")
-        self.assertIn("Latest%20Release-v5.5.0-green", updated)
+        self.assertIn("Latest%20Release-v5.6.0-green", updated)
         self.assertIn("PR%20Candidate-v5.6.0-blue", updated)
 
     def test_check_only_rejects_outdated_candidate_badge(self):

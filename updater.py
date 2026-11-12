@@ -44,7 +44,7 @@ def _ssl_context():
             pass
     return ctx
 
-REPO = "CampusNetTools/campus-net-manager"
+REPO = "new-campus-network/campus-network-connection"
 API_LATEST = "https://api.github.com/repos/%s/releases/latest" % REPO
 RELEASES_PAGE = "https://github.com/%s/releases/latest" % REPO
 

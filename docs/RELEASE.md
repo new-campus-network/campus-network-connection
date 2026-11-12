@@ -2,7 +2,7 @@
 
 ## 发布前检查
 
-- 确定 GitHub 分发仓库。本地 `origin` 是 `new-campus-network/campus-network-connection`，`main` 跟踪 `upstream`。应用内更新和 PWA 下载页目前指向 `CampusNetTools/campus-net-manager`。如使用 `origin` 独立分发，公开前应对齐客户端更新源、PWA 下载链接和 Pages 地址，并验证已安装客户端的升级路径。
+- 确定 GitHub 分发仓库。本地 `origin` 是 `new-campus-network/campus-network-connection`，`main` 跟踪 `upstream`。应用内更新和 PWA 下载页目前指向 `new-campus-network/campus-network-connection`。如使用 `origin` 独立分发，公开前应对齐客户端更新源、PWA 下载链接和 Pages 地址，并验证已安装客户端的升级路径。
 - 首次使用空仓库时，先推送经审查的 `main` 并设为默认分支，再确认 Actions 已启用。
 - 在分发仓库配置 Android 签名 Secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。直装 APK 的密钥须与现有安装包签名一致，构建会校验证书指纹。
 - 修改 `keepalive_core.py` 的 `APP_VERSION`，运行 `python scripts/sync_version.py` 并检查同步后的版本信息。确认 PWA 下载页的资产版本与计划公开的 Release 一致。

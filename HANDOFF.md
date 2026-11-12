@@ -8,7 +8,7 @@
 ## 一、项目概览
 
 - **名称**：校园网连接管家（CampusNetManager）
-- **GitHub**：`CampusNetTools/campus-net-manager`（org: CampusNetTools / 显示名 CampusAide）
+- **GitHub**：`new-campus-network/campus-network-connection`（org: CampusNetTools / 显示名 CampusAide）
 - **作用**：Dr.COM 校园网自动保活 · 多设备共享上网 · 扫码一键配置 · 路由器后台工作台 · macOS/Windows 桌面工具
 - **技术栈**：Python 3.11 + tkinter（GUI）+ PyInstaller 打包，macOS .app / Windows .exe
 - **当前版本**：**v5.1.0**（2026-09-11，路由器后台工作台融合）
@@ -133,14 +133,14 @@ printf 'Authorization: token %s\nAccept: application/vnd.github+json\nUser-Agent
 
 # 创建 release
 curl -s -X POST -H @"C:/Users/lugua/AppData/Local/Temp/ghhdr.txt" \
-  "https://api.github.com/repos/CampusNetTools/campus-net-manager/releases" \
+  "https://api.github.com/repos/new-campus-network/campus-network-connection/releases" \
   -d '{"tag_name":"vX.Y.Z","name":"vX.Y.Z","body":"...","draft":false}'
 
 # 上传资产：必须裸二进制（multipart 会把信封当文件存！）
 curl -s -X POST -H @"C:/Users/lugua/AppData/Local/Temp/ghhdr.txt" \
   -H "Content-Type: application/octet-stream" \
   --data-binary @"C:/Users/lugua/projects/lida-net-keepalive/dist/CampusNetManager.exe" \
-  "https://uploads.github.com/repos/CampusNetTools/campus-net-manager/releases/<REL_ID>/assets?name=CampusNetManager-vX.Y.Z-win64.exe"
+  "https://uploads.github.com/repos/new-campus-network/campus-network-connection/releases/<REL_ID>/assets?name=CampusNetManager-vX.Y.Z-win64.exe"
 ```
 **上传后必须验真**：① API 看 asset `size` 是否等于本地字节数；② 下载回来比对，URL 要加缓存破坏参数 `?cb=$RANDOM`（CDN 按资产名缓存，删掉同名坏资产重传后 GET 旧 URL 仍返回坏字节）。
 

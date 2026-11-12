@@ -1,0 +1,6 @@
+#!/Users/nanyu/Documents/AI/AI项目/new-校园网连接助手/.venv-dev/bin/python
+import sys
+from macholib.macho_standalone import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())

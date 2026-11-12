@@ -111,12 +111,12 @@ jobs:
           New-Item -ItemType Directory -Path $assetDir | Out-Null
           $exePath = Join-Path $assetDir $fileName
           $sidecarPath = "$exePath.sha256"
-          $releaseUrl = "https://github.com/CampusNetTools/campus-net-manager/releases/download/v$version"
+          $releaseUrl = "https://github.com/new-campus-network/campus-network-connection/releases/download/v$version"
           Invoke-WebRequest -Uri "$releaseUrl/$fileName" -OutFile $exePath
           Invoke-WebRequest -Uri "$releaseUrl/$fileName.sha256" -OutFile $sidecarPath
           $sidecarHash = ((Get-Content -LiteralPath $sidecarPath -Raw) -split '\s+')[0].ToLowerInvariant()
           $assetHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/CampusNetTools/campus-net-manager/releases/tags/v$version"
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/new-campus-network/campus-network-connection/releases/tags/v$version"
           $asset = $release.assets | Where-Object { $_.name -eq $fileName } | Select-Object -First 1
           if (-not $asset -or -not $asset.digest.StartsWith('sha256:')) {
             throw "The published Release API has no SHA-256 digest for $fileName."

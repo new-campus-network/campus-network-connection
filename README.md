@@ -1,12 +1,12 @@
 # 校园网连接管家 (CampusNetManager)
 
-[![Latest Release](https://img.shields.io/badge/Latest%20Release-v5.5.0-green)](https://github.com/CampusNetTools/campus-net-manager/releases/latest) [![PR Candidate](https://img.shields.io/badge/PR%20Candidate-v5.6.0-blue)](https://github.com/CampusNetTools/campus-net-manager/pull/1)
+[![Latest Release](https://img.shields.io/badge/Latest%20Release-v5.6.0-green)](https://github.com/new-campus-network/campus-network-connection/releases/tag/v5.6.0) [![PR Candidate](https://img.shields.io/badge/PR%20Candidate-v5.6.0-blue)](https://github.com/new-campus-network/campus-network-connection/pull/1)
 
 > Dr.COM 校园网自动保活 · 多设备共享上网 · Windows / macOS 桌面工具
 
 ## ⬇️ 下载
 
-**Windows 桌面版（双击即用，无需安装 Python）**：👉 [Releases 页面下载 exe](https://github.com/CampusNetTools/campus-net-manager/releases/latest)
+**Windows 桌面版（双击即用，无需安装 Python）**：👉 [Releases 页面下载 exe](https://github.com/new-campus-network/campus-network-connection/releases/tag/v5.6.0)
 
 **macOS 桌面版（Apple Silicon）**：在 macOS 上执行 `./scripts/build_macos.sh`，产物为 `dist/macos/校园网连接管家.app`。
 
