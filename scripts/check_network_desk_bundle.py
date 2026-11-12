@@ -10,7 +10,7 @@ from zipfile import ZipFile
 from pathlib import Path
 
 
-def main(archive,cloud=False):
+def main(archive,cloud=False,ui_v3=False):
     with tempfile.TemporaryDirectory(prefix="network-desk-smoke-") as folder:
         if sys.platform == "win32":
             with ZipFile(archive) as bundle:
@@ -29,6 +29,17 @@ def main(archive,cloud=False):
         env["CNM_BUNDLE_SMOKE"] = str(report)
         env["CNM_TEST_DATA_DIR"] = str(Path(folder) / "user-data")
         env.pop("CNM_SMOKE_REQUIRE_CLOUD",None)
+        env.pop("CNM_V3_QA_REPORT",None)
+        if ui_v3:
+            sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+            from backend.storage import Store
+            store=Store(Path(env["CNM_TEST_DATA_DIR"])/'networkdesk.sqlite3')
+            store.set_many({'scene':'home','legacy_migrated':True,'cloud_consent':False,'model_key_configured':False,'notifications':False})
+            store.close()
+            qa=Path(__file__).resolve().parents[1]/'build/bug-ui-1.5.0/regressions.json'
+            qa.parent.mkdir(parents=True,exist_ok=True)
+            env['CNM_V3_QA_REPORT']=str(qa)
+
         if cloud:
             sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
             from backend.storage import Store,Secrets
@@ -62,4 +73,4 @@ def main(archive,cloud=False):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1],cloud="--cloud" in sys.argv[2:])
+    main(sys.argv[1],cloud="--cloud" in sys.argv[2:],ui_v3="--ui-v3" in sys.argv[2:])

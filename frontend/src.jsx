@@ -5,9 +5,10 @@ import { activeTask, guardStates, observations, taskNames, taskStates, useDeskto
 import {
   Activity, ArrowRight, Check, ChevronRight, CircleHelp, Clock3, Globe2, GraduationCap,
   House, LayoutDashboard, LockKeyhole, RotateCcw, ScanLine, ShieldCheck, Wifi,
-  Gauge, MessageCircle, Settings, Share2,
+  Gauge, MessageCircle, Settings, Share2, PanelTop,
 } from 'lucide-react';
 import './style.css';
+import { QuickDesk } from './quick.jsx';
 import { ThemeToggle } from './preferences.jsx';
 import { network } from './desktop.jsx';
 import { AgentChat, FeatureSections, TaskEvidence } from './workspace.jsx';
@@ -127,7 +128,8 @@ function App({ desktop }) {
     ? [...navigation.slice(0, 2), ['campus', '校园连接', GraduationCap], ...navigation.slice(2)]
     : navigation;
   const title = scene ? pages.find(([id]) => id === page)?.[1] : '选择网络场景';
-  return <div className={`shell ${quick?'quick-shell':''}`}>
+  if (quick && desktop) return <QuickDesk live={live}/>;
+  return <div className={`shell ${page === 'agent' ? 'agent-workspace' : ''} ${quick?'quick-shell':''}`}>
     <aside className="sidebar">
       <div className="brand"><img className="brand-mark" src="/network-desk.svg" width="40" height="40" alt="个人网络助手图标"/><div>个人网络助手<small>NETWORK DESK</small></div></div>
       {scene && <>
@@ -140,12 +142,12 @@ function App({ desktop }) {
       </nav>
       </>}
       <div className="sidebar-bottom">
-        {desktop&&<button className="sidebar-quick" onClick={()=>network('show_quick')}>快捷窗口</button>}<div className="scene-label">网络场景</div>
+        <div className="scene-label">网络场景</div>
           <div className="switch" role="group" aria-label="网络场景">
             <button aria-pressed={scene === 'home'} disabled={desktop && (!live.status || live.busy)} onClick={() => selectScene('home')}><House size={16}/> 家庭网络</button>
             <button aria-pressed={campus} disabled={desktop && (!live.status || live.busy)} onClick={() => selectScene('campus')}><GraduationCap size={17}/> 校园网络</button>
           </div>
-        <div className="sidebar-note"><ShieldCheck size={17}/><div><strong>本地工作区</strong><span>{desktop ? '本机服务' : '模拟数据 · 界面评审'}</span></div><ThemeToggle/></div>
+        <div className="sidebar-note"><ShieldCheck size={17}/><div><strong>本地工作区</strong><span>{desktop ? '本机服务' : '模拟数据 · 界面评审'}</span></div><div className="sidebar-icons">{desktop&&<button className="icon-theme" aria-label="打开快捷窗口" title="快捷窗口" onClick={()=>network('show_quick')}><PanelTop size={18}/></button>}<ThemeToggle/></div></div>
       </div>
     </aside>
 
@@ -265,7 +267,7 @@ function App({ desktop }) {
           <Status icon={ShieldCheck} title="校园守护" value="未启用" detail="等待认证与网络匹配"/>
         </div>}
 
-        <div hidden={page !== 'agent'}><AgentChat
+        <div className="agent-page" hidden={page !== 'agent'}><AgentChat
           key={desktop ? live.status.sceneRevision : scene}
           live={desktop ? live : null}
           liveTask={desktop ? live.task : null}
@@ -292,7 +294,7 @@ function App({ desktop }) {
         {desktop && page === 'diagnosis' && <RepairPanel taskBusy={live.blocked} sceneRevision={live.status?.sceneRevision} retest={id => id ? live.retestRepair(id) : live.start('diagnose')}/> }
         {desktop && page === 'proxy' && live.task?.kind === 'sharing_check' && <TaskEvidence task={live.task}><button disabled={live.busy || !activeTask(live.task)} onClick={live.cancel}>取消自检</button></TaskEvidence>}
         {desktop && page === 'proxy' && <ProxyPanel sceneRevision={live.status?.sceneRevision} onCheck={() => live.start('sharing_check')}/> }
-        {(!desktop || !['proxy', 'settings', 'history', 'campus', 'diagnosis', 'speed'].includes(page)) && <FeatureSections page={page} campus={campus} desktop={desktop}/>}
+        {(page !== 'agent' && (!desktop || !['proxy', 'settings', 'history', 'campus', 'diagnosis', 'speed'].includes(page))) && <FeatureSections page={page} campus={campus} desktop={desktop}/>}
         </>}
         <footer><span><ShieldCheck size={15}/> {desktop ? '本机服务 · 实时检测' : '演示模式 · 使用模拟数据'}</span><span>{desktop ? '个人网络助手' : '桌面界面 · 评审版'}</span></footer>
       </div>

@@ -13,8 +13,27 @@ use std::{
 use tauri::Manager;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
-struct DesktopPreferences {
-    close_to_tray: AtomicBool,
+fn show_quick(app: &tauri::AppHandle) -> Result<(), String> {
+    let quick = app.get_webview_window("quick").ok_or("快捷窗口不存在")?;
+    let monitor = app.get_webview_window("main").and_then(|main| main.current_monitor().ok().flatten())
+        .or_else(|| quick.primary_monitor().ok().flatten()).ok_or("无法读取屏幕")?;
+    let area = monitor.work_area();
+    let margin = (12.0 * monitor.scale_factor()).round() as u32;
+    let outer = quick.outer_size().map_err(|e| e.to_string())?;
+    let inner = quick.inner_size().map_err(|e| e.to_string())?;
+    let width = (460.0 * monitor.scale_factor()).round() as u32;
+    let height = (680.0 * monitor.scale_factor()).round() as u32;
+    quick.set_size(tauri::PhysicalSize::new(
+        width.min(area.size.width.saturating_sub(2*margin + outer.width.saturating_sub(inner.width))).max(1),
+        height.min(area.size.height.saturating_sub(2*margin + outer.height.saturating_sub(inner.height))).max(1)
+    )).map_err(|e| e.to_string())?;
+    let size = quick.outer_size().map_err(|e| e.to_string())?;
+    let x = area.position.x + area.size.width.saturating_sub(margin + size.width) as i32;
+    let y = area.position.y + margin.min(area.size.height.saturating_sub(size.height)) as i32;
+    quick.set_position(tauri::PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    let _=quick.unminimize();
+    quick.show().map_err(|e| e.to_string())?;
+    quick.set_focus().map_err(|e| e.to_string())
 }
 
 fn token() -> String {
@@ -229,9 +248,10 @@ async fn network(
             return Ok(json!({"applied":true}));
         }
         if operation=="show_quick" {
-            if let Some(quick)=app.get_webview_window("quick") {let _=quick.show();let _=quick.set_focus();}
+            show_quick(&app)?;
             return Ok(json!({"shown":true}));
         }
+        if operation=="quit_app" { app.exit(0); return Ok(json!({"exiting":true})); }
         if operation=="hide_quick" {
             if let Some(quick)=app.get_webview_window("quick") { let _=quick.hide(); }
             return Ok(json!({"hidden":true}));
@@ -240,11 +260,29 @@ async fn network(
             let page=payload["page"].as_str().unwrap_or("overview");
             if !["overview","diagnosis","speed","proxy","history","agent","settings"].contains(&page) {return Err("未知页面".into());}
             if let Some(main)=app.get_webview_window("main") {
-                let _=main.show();let _=main.set_focus();
+                let _=main.unminimize();let _=main.show();let _=main.set_focus();
                 let value=serde_json::to_string(page).map_err(|_| "无法打开页面")?;
-                let _=main.eval(format!("window.dispatchEvent(new CustomEvent('network-navigate',{{detail:{value}}}));"));
+                if payload["page"].is_string() { let _=main.eval(format!("window.dispatchEvent(new CustomEvent('network-navigate',{{detail:{value}}}));")); }
             }
+            if let Some(quick)=app.get_webview_window("quick") { let _=quick.hide(); }
             return Ok(json!({"opened":true}));
+        }
+        if operation=="qa_windows" && std::env::var_os("CNM_BUNDLE_SMOKE").is_some() {
+            let main=app.get_webview_window("main").ok_or("main missing")?;
+            if payload["resize"].as_bool().unwrap_or(false) {
+                main.set_size(tauri::LogicalSize::new(900.0,680.0)).map_err(|e|e.to_string())?;
+                return Ok(json!({"resized":true}));
+            }
+            main.close().map_err(|e| e.to_string())?;
+            std::thread::sleep(Duration::from_millis(400));
+            let quick=app.get_webview_window("quick").ok_or("quick missing")?;
+            let monitor=quick.current_monitor().map_err(|e| e.to_string())?.ok_or("monitor missing")?;
+            let area=monitor.work_area();let pos=quick.outer_position().map_err(|e|e.to_string())?;
+            let size=quick.outer_size().map_err(|e|e.to_string())?;
+            let margin=(12.0*monitor.scale_factor()).round() as i32;
+            return Ok(json!({"mainHidden":!main.is_visible().unwrap_or(true),"quickVisible":quick.is_visible().unwrap_or(false),
+                "aligned":(pos.x+size.width as i32-(area.position.x+area.size.width as i32-margin)).abs()<=2 && (pos.y-area.position.y-margin).abs()<=2,
+                "position":{"x":pos.x,"y":pos.y},"workArea":{"x":area.position.x,"y":area.position.y,"width":area.size.width,"height":area.size.height}}));
         }
         let manager = app.state::<ManagedSidecar>();
         if operation == "restart_backend" {
@@ -312,9 +350,6 @@ async fn network(
             "settings" => service.request(Method::GET, "/v1/settings", None),
             "save_settings" => {
                 let result = service.request(Method::PUT, "/v1/settings", Some(payload))?;
-                if let Some(value) = result["close_to_tray"].as_bool() {
-                    app.state::<DesktopPreferences>().close_to_tray.store(value, Ordering::Relaxed);
-                }
                 Ok(result)
             }
             "profiles" => service.request(Method::GET, "/v1/profiles", None),
@@ -385,7 +420,7 @@ async fn network(
 struct BundleSmoke(Option<std::path::PathBuf>);
 
 #[tauri::command]
-fn bundle_smoke_result(app: tauri::AppHandle, passed: bool) -> Result<(), String> {
+fn bundle_smoke_result(app: tauri::AppHandle, passed: bool, details: Option<Value>) -> Result<(), String> {
     let smoke = app.state::<BundleSmoke>();
     let path = smoke.0.as_ref().ok_or("Bundle smoke test is disabled")?;
     let service = app.state::<ManagedSidecar>().get()?;
@@ -394,6 +429,7 @@ fn bundle_smoke_result(app: tauri::AppHandle, passed: bool) -> Result<(), String
         format!("BUNDLE_SMOKE passed={passed} port={}", service.port),
     )
     .map_err(|error| error.to_string())?;
+    if let (Some(details),Ok(report))=(details,std::env::var("CNM_V3_QA_REPORT")) { let _=std::fs::write(report,serde_json::to_string_pretty(&details).unwrap_or_default()); }
     app.exit(if passed { 0 } else { 1 });
     Ok(())
 }
@@ -423,6 +459,10 @@ fn main() {
                     .then(value=>window.__TAURI_INTERNALS__.invoke('update_health_result',{passed:Number.isInteger(value.sceneRevision)}));"#);
             }
             if smoke && webview.label()=="main" && payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if std::env::var_os("CNM_V3_QA_REPORT").is_some() {
+                    let _=webview.eval(include_str!("../../v3-qa.js"));
+                    return;
+                }
                 webview
                     .eval(
                         &r#"window.__TAURI_INTERNALS__.invoke('network', {operation: 'status', payload: {}})
@@ -445,10 +485,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let managed = ManagedSidecar::new();
-            let settings = managed.get().and_then(|sidecar| sidecar.request(reqwest::Method::GET, "/v1/settings", None))
-                .unwrap_or_else(|_| json!({"close_to_tray": true}));
-            app.manage(DesktopPreferences { close_to_tray: AtomicBool::new(
-                settings["close_to_tray"].as_bool().unwrap_or(true)) });
+            let _ = managed.get();
             app.manage(managed);
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
@@ -474,14 +511,11 @@ fn main() {
             let mut tray = tauri::tray::TrayIconBuilder::with_id("networkdesk")
                 .tooltip("个人网络助手").menu(&menu).show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray,event| {
-                    if let tauri::tray::TrayIconEvent::Click { button:tauri::tray::MouseButton::Left, button_state:tauri::tray::MouseButtonState::Up, position,.. }=event {
+                    if let tauri::tray::TrayIconEvent::Click { button:tauri::tray::MouseButton::Left, button_state:tauri::tray::MouseButtonState::Up, .. }=event {
                         if let Some(quick)=tray.app_handle().get_webview_window("quick") {
                             if quick.is_visible().unwrap_or(false) {let _=quick.hide();}
                             else {
-                                let scale=quick.scale_factor().unwrap_or(1.0);
-                                let mut x=position.x-230.0*scale;let mut y=position.y+12.0*scale;
-                                if let Ok(Some(monitor))=quick.current_monitor(){let origin=monitor.position();let size=monitor.size();x=x.max(origin.x as f64).min((origin.x as f64+size.width as f64-460.0*scale).max(origin.x as f64));y=y.max(origin.y as f64).min((origin.y as f64+size.height as f64-680.0*scale).max(origin.y as f64));}
-                                let _=quick.set_position(tauri::PhysicalPosition::new(x as i32,y as i32));let _=quick.show();let _=quick.set_focus();
+                                let _=show_quick(tray.app_handle());
                             }
                         }
                     }
@@ -507,10 +541,9 @@ fn main() {
                 return;
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.state::<DesktopPreferences>().close_to_tray.load(Ordering::Relaxed) {
-                    api.prevent_close();
-                    let _ = window.hide();
-                }
+                api.prevent_close();
+                let _ = window.hide();
+                let _ = show_quick(window.app_handle());
             }
         })
         .invoke_handler(tauri::generate_handler![network, bundle_smoke_result, update_health_result])

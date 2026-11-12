@@ -1,3 +1,4 @@
+import { sendsOnEnter } from './chat-input.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { ModelPicker } from './preferences.jsx';
 import { waitOperation, network } from './desktop.jsx';
@@ -63,11 +64,11 @@ export function FeatureSections({ page, campus, desktop }) {
   </div>;
 }
 
-export function AgentChat({ context, pageContext, task, latestResult, onCheck, onCancel, onSettings, onNavigate, live, liveTask }) {
+export function AgentChat({ context, pageContext, task, latestResult, onCheck, onCancel, onSettings, onNavigate, live, liveTask, compact = false }) {
   const [draft, setDraft] = useState('');
   const [messages, setMessageState] = useState([]);
   const channel=useRef(null);const messagesRef=useRef(messages);messagesRef.current=messages;
-  const setMessages=update=>setMessageState(previous=>{const next=typeof update==='function'?update(previous):update;channel.current?.postMessage({type:'state',messages:next});return next;});
+  const setMessages=update=>{const next=typeof update==='function'?update(messagesRef.current):update;messagesRef.current=next;setMessageState(next);channel.current?.postMessage({type:'state',messages:next});};
   useEffect(()=>{
     if(!live?.status?.sceneRevision || typeof BroadcastChannel==='undefined')return;
     const bus=new BroadcastChannel('network-chat-'+live.status.sceneRevision);channel.current=bus;
@@ -80,9 +81,12 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
   const running = task?.status === 'running';
   const repairPending = task?.status === 'issue' && repairChoice !== task.id;
 
-  useEffect(() => {
-    if (log.current?.clientHeight) log.current.scrollTop = log.current.scrollHeight;
-  }, [messages, task, repairChoice, liveTask]);
+  const sending = useRef(false);
+  async function submit(question) {
+    if (!question || sending.current || localPending || live?.blocked || live?.chatPending) return;
+    sending.current = true;
+    try { await ask(question); } finally { sending.current = false; }
+  }
 
   async function ask(question, diagnosisRequested = false) {
     if(localPending)return;
@@ -114,13 +118,13 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
   }
 
   const [cloudActive,setCloudActive]=useState(false);
-  return <section className="panel agent-chat" aria-labelledby="agent-title">
+  return <section className={`panel agent-chat ${compact ? "compact-agent" : ""}`} aria-labelledby="agent-title">
     <header className="panel-head">
       <div><span className="eyebrow">NETWORK COPILOT</span><h2 id="agent-title">网络助手</h2><p>{context} · {live ? (cloudActive?'网络服务':'本机服务') : '模拟数据'}</p></div>
       {!live && <button className="secondary" onClick={onSettings}>模型未连接 · 前往设置</button>}
     </header>
     <div ref={log} className="chat-log" role="log" aria-label="助手对话" tabIndex={0}>
-      <p className="agent-intro"><strong>今天有什么网络问题？</strong><br/>你可以描述故障、运行检查，或粘贴Clash配置、订阅链接，在本机完成导入。{!live && '当前对话使用本地规则演示。'}</p>
+      <p className="agent-intro"><strong>今天有什么网络问题？</strong><br/>{compact ? '描述网络问题，或粘贴代理配置。' : '你可以描述故障、运行检查，或粘贴Clash配置、订阅链接，在本机完成导入。'}{!live && '当前对话使用本地规则演示。'}</p>
       {messages.map(({ question, reply, source, proposals, navigationRequests, retestRequests, toolTrace }, index) => <React.Fragment key={index}>
         <p className="chat-user"><strong>你</strong> {question}</p>
         <p><strong>{source === 'deepseek' ? 'DeepSeek' : source ? '本地助手' : '网络助手'}</strong> {reply}</p>
@@ -156,17 +160,13 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
       </div>}
     </div>
     <div className="chat-compose">{localPending&&<p role="status">正在本机导入代理信息，请查看确认窗口…</p>}
-      <div className="chat-actions">
-        <button className="secondary" disabled={live?.blocked} onClick={() => ask('当前网络状态怎么样？')}>查询网络状态</button>
-        <button className="secondary" disabled={live ? live.blocked || !live.available('diagnose') : running} onClick={() => onCheck(false)}>运行网络检测</button>
-        {live && <button className="secondary" disabled={live.blocked || !live.available('diagnose')}
-          onClick={() => ask(draft.trim() || '检测网络并说明结果。', true)}>询问并允许检测</button>}
-      </div>
       <form onSubmit={event => {
         event.preventDefault();
-        if (draft.trim() && !live?.blocked && !localPending) ask(draft.trim());
+        submit(draft.trim());
       }} className="chat-form">
-        <textarea rows={1} aria-label="描述网络问题或粘贴代理配置" placeholder="描述网络问题，或粘贴 Clash 配置 / 代理订阅…" maxLength={50000} value={draft} onChange={event => setDraft(event.target.value)}/>
+        <textarea rows={1} aria-label="描述网络问题或粘贴代理配置" placeholder="描述网络问题，或粘贴 Clash 配置 / 代理订阅…" maxLength={50000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+          if (sendsOnEnter(event)) { event.preventDefault(); submit(draft.trim()); }
+        }}/>
         {live&&<ModelPicker disabled={live.chatPending||localPending} onStatus={setCloudActive}/>}
         <button className="primary" disabled={!draft.trim() || live?.blocked || localPending}>发送</button>
       </form>

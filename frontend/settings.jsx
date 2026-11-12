@@ -81,7 +81,6 @@ export function SettingsPanel({ onRefresh }) {
       {[
         ['history_enabled', '记录检查历史与网络事件（默认保留 7 天）'],
         ['notifications', '接收网络异常与恢复通知'],
-        ['close_to_tray', '关闭窗口后留驻托盘'],
         ['autostart', '登录系统后启动应用'],
       ].map(([name, label]) => <p key={name}><label><input type="checkbox" checked={data[name]} disabled={busy}
         onChange={event => save({ [name]: event.target.checked })}/> {label}</label></p>)}
