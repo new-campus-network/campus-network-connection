@@ -1,3 +1,5 @@
+> 2026-11-13 发布状态：**1.5.1 已发布到 [GitHub Release](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.5.1)**。官网部署受 Sites Git 认证兼容问题阻止，线上仍为 1.2.0；本版请从 GitHub 下载。详见 [发布记录](docs/个人网络助手-1.5.1发布记录.md)。
+
 > 2026-11-13：Bug v4 三项修复交付 **1.5.1 本地候选版**。见 [v4 修复与验收](docs/个人网络助手-Bug修复与验收-v4.md)。
 
 > 2026-11-12：Bug v3 已完成 macOS 修复，当前本地候选版 **1.5.0**。见 [Bug v3 修复与验收](docs/个人网络助手-Bug修复与验收-v3.md)。本轮未发布 GitHub Release 或更新官网。
