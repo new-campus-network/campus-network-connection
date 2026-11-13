@@ -429,7 +429,7 @@ fn bundle_smoke_result(app: tauri::AppHandle, passed: bool, details: Option<Valu
         format!("BUNDLE_SMOKE passed={passed} port={}", service.port),
     )
     .map_err(|error| error.to_string())?;
-    if let (Some(details),Ok(report))=(details,std::env::var("CNM_V3_QA_REPORT")) { let _=std::fs::write(report,serde_json::to_string_pretty(&details).unwrap_or_default()); }
+    if let (Some(details),Ok(report))=(details,std::env::var("CNM_V4_QA_REPORT").or_else(|_|std::env::var("CNM_V3_QA_REPORT"))) { let _=std::fs::write(report,serde_json::to_string_pretty(&details).unwrap_or_default()); }
     app.exit(if passed { 0 } else { 1 });
     Ok(())
 }
@@ -459,6 +459,10 @@ fn main() {
                     .then(value=>window.__TAURI_INTERNALS__.invoke('update_health_result',{passed:Number.isInteger(value.sceneRevision)}));"#);
             }
             if smoke && webview.label()=="main" && payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if std::env::var_os("CNM_V4_QA_REPORT").is_some() {
+                    let _=webview.eval(include_str!("../../v4-qa.js"));
+                    return;
+                }
                 if std::env::var_os("CNM_V3_QA_REPORT").is_some() {
                     let _=webview.eval(include_str!("../../v3-qa.js"));
                     return;

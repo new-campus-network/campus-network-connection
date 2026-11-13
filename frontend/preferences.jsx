@@ -17,9 +17,9 @@ export function ThemeToggle() {
 }
 
 export function ModelPicker({disabled=false,onStatus}) {
-  const revision=useRef(0);
+  const revision=useRef(0);const readRevision=useRef(0);
   const [data,setData]=useState(null);const [error,setError]=useState('');const [saving,setSaving]=useState(false);
-  useEffect(()=>{let current=true;const read=()=>{const version=revision.current;return network('settings').then(value=>{if(current&&version===revision.current){setData(value);onStatus?.(Boolean(value.cloud_consent&&value.model_key_configured));}}).catch(()=>{if(current)setError('模型设置暂不可用');});};read();const timer=setInterval(read,5000);return()=>{current=false;clearInterval(timer);};},[]);
+  useEffect(()=>{let current=true;const read=()=>{const version=revision.current;const request=++readRevision.current;return network('settings').then(value=>{if(current&&version===revision.current&&request===readRevision.current){setData(value);onStatus?.(Boolean(value.cloud_consent&&value.model_key_configured),value);}}).catch(()=>{if(current)setError('模型设置暂不可用');});};read();const timer=setInterval(read,5000);const bus=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('network-settings');if(bus)bus.onmessage=read;window.addEventListener('network-settings-change',read);window.addEventListener('focus',read);return()=>{current=false;clearInterval(timer);bus?.close();window.removeEventListener('network-settings-change',read);window.removeEventListener('focus',read);};},[]);
   async function choose(model) {
     revision.current+=1;setSaving(true);setError('');
     try{setData(await network('save_settings',{model}));}catch{setError('模型切换失败，请重试');}finally{setSaving(false);}

@@ -118,6 +118,8 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
   }
 
   const [cloudActive,setCloudActive]=useState(false);
+  const [cloudSettings,setCloudSettings]=useState(null);
+  const [cloudError,setCloudError]=useState('');
   return <section className={`panel agent-chat ${compact ? "compact-agent" : ""}`} aria-labelledby="agent-title">
     <header className="panel-head">
       <div><span className="eyebrow">NETWORK COPILOT</span><h2 id="agent-title">网络助手</h2><p>{context} · {live ? (cloudActive?'网络服务':'本机服务') : '模拟数据'}</p></div>
@@ -159,15 +161,25 @@ export function AgentChat({ context, pageContext, task, latestResult, onCheck, o
         {task.status === 'issue' && !repairPending && <p>已跳过本次修复。</p>}
       </div>}
     </div>
-    <div className="chat-compose">{localPending&&<p role="status">正在本机导入代理信息，请查看确认窗口…</p>}
+    <div className="chat-compose">
+      {live&&cloudSettings&&<div className="chat-cloud-state" role="status">
+        <span>{cloudActive?'云端对话已启用':cloudSettings.model_key_configured?'云端对话未启用；连接测试通过不会自动开启对话。':'未保存模型密钥，当前使用本地助手。'}</span>
+        {!cloudActive&&(cloudSettings.model_key_configured?<button type="button" disabled={live.chatPending||localPending} onClick={async()=>{
+          setLocalPending(true);setCloudError('');
+          try {const value=await network('save_settings',{cloud_consent:true});setCloudSettings(value);setCloudActive(Boolean(value.cloud_consent&&value.model_key_configured));}
+          catch {setCloudError('启用失败，请重试。');}finally{setLocalPending(false);}
+        }}>允许向 DeepSeek 发送问题与脱敏数据</button>:<button type="button" onClick={()=>onNavigate?.('settings')}>配置并保存模型密钥</button>)}
+        {cloudError&&<span role="alert">{cloudError}</span>}
+      </div>}
+      {localPending&&<p role="status">正在处理，请稍候…</p>}
       <form onSubmit={event => {
         event.preventDefault();
         submit(draft.trim());
       }} className="chat-form">
-        <textarea rows={1} aria-label="描述网络问题或粘贴代理配置" placeholder="描述网络问题，或粘贴 Clash 配置 / 代理订阅…" maxLength={50000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+        <textarea rows={1} aria-label="描述网络问题或粘贴代理配置" placeholder={compact?"描述网络问题…":"描述网络问题或粘贴配置…"} maxLength={50000} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
           if (sendsOnEnter(event)) { event.preventDefault(); submit(draft.trim()); }
         }}/>
-        {live&&<ModelPicker disabled={live.chatPending||localPending} onStatus={setCloudActive}/>}
+        {live&&<ModelPicker disabled={live.chatPending||localPending} onStatus={(active,value)=>{setCloudActive(active);setCloudSettings(value);}}/>}
         <button className="primary" disabled={!draft.trim() || live?.blocked || localPending}>发送</button>
       </form>
     </div>

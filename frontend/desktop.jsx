@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
-export const network = (operation, payload = {}) => invoke('network', { operation, payload });
+export const network = async (operation, payload = {}) => {
+  const result = await invoke('network', { operation, payload });
+  if (operation === 'save_settings') {
+    window.dispatchEvent(new Event('network-settings-change'));
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bus = new BroadcastChannel('network-settings');
+      bus.postMessage('changed'); bus.close();
+    }
+  }
+  return result;
+};
 export const activeTask = task => ['queued', 'running', 'cancelling'].includes(task?.state);
 export const taskNames = { diagnose: '网络检查', speed: '测速', campus_auth: '校园认证', campus_guard: '校园守护',
   sharing_check: '共享出口自检', portal_discovery: '门户发现', profile_validation: '门户与网络验证' };

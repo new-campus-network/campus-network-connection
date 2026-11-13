@@ -10,7 +10,7 @@ from zipfile import ZipFile
 from pathlib import Path
 
 
-def main(archive,cloud=False,ui_v3=False):
+def main(archive,cloud=False,ui_v3=False,ui_v4=False):
     with tempfile.TemporaryDirectory(prefix="network-desk-smoke-") as folder:
         if sys.platform == "win32":
             with ZipFile(archive) as bundle:
@@ -30,6 +30,7 @@ def main(archive,cloud=False,ui_v3=False):
         env["CNM_TEST_DATA_DIR"] = str(Path(folder) / "user-data")
         env.pop("CNM_SMOKE_REQUIRE_CLOUD",None)
         env.pop("CNM_V3_QA_REPORT",None)
+        env.pop("CNM_V4_QA_REPORT",None)
         if ui_v3:
             sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
             from backend.storage import Store
@@ -49,6 +50,14 @@ def main(archive,cloud=False,ui_v3=False):
                 store.set_many({'model_key_configured':True,'cloud_consent':True,'model':'deepseek-flash','legacy_migrated':True})
             finally:store.close()
             env["CNM_SMOKE_REQUIRE_CLOUD"]='1'
+        if ui_v4:
+            if not cloud: raise RuntimeError('--ui-v4 requires --cloud for a real provider test')
+            store=Store(Path(env["CNM_TEST_DATA_DIR"])/'networkdesk.sqlite3')
+            store.set_many({'scene':'home','cloud_consent':False,'notifications':False})
+            store.close()
+            qa=Path(__file__).resolve().parents[1]/'build/bug-ui-1.5.1/cloud-regressions.json'
+            qa.parent.mkdir(parents=True,exist_ok=True)
+            env['CNM_V4_QA_REPORT']=str(qa)
         subprocess.run([executable], cwd=folder, env=env, timeout=90, check=True)
         result = report.read_text(encoding="utf-8") if report.exists() else ""
         match = re.fullmatch(r"BUNDLE_SMOKE passed=true port=(\d+)", result)
@@ -73,4 +82,4 @@ def main(archive,cloud=False,ui_v3=False):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1],cloud="--cloud" in sys.argv[2:],ui_v3="--ui-v3" in sys.argv[2:])
+    main(sys.argv[1],cloud="--cloud" in sys.argv[2:],ui_v3="--ui-v3" in sys.argv[2:],ui_v4="--ui-v4" in sys.argv[2:])

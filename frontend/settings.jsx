@@ -36,7 +36,9 @@ export function SettingsPanel({ onRefresh }) {
   async function save(values) {
     setBusy(true); setError(''); setNotice('');
     try {
-      setData(await network('save_settings', values));
+      const saved=await network('save_settings', values);
+      if(Object.hasOwn(values,'model_key'))keyEdited.current=false;
+      setData(saved);
       if(values.model_key===''){setKey('');tested.current='';testRevision.current+=1;setConnection('未测试');}
       setNotice('设置已保存。');
     } catch (error) { setError(String(error)); }
@@ -57,6 +59,7 @@ export function SettingsPanel({ onRefresh }) {
           </select></label>
         </div>
         <label><input type="checkbox" checked={data.cloud_consent} disabled={busy} onChange={e=>save({cloud_consent:e.target.checked})}/>允许向 DeepSeek 发送本轮问题与脱敏数据</label>
+        <p className="cloud-settings-state" role="status">{data.cloud_consent?(data.model_key_configured?'云端对话已启用。':'请保存密钥以启用云端对话。'):'云端对话未启用；连接测试通过后，仍需勾选上方发送授权。'}{key&&keyEdited.current&&' 当前输入的密钥尚未保存，聊天使用已保存的配置。'}</p>
         <div className="model-controls">
           <button disabled={busy||!key}>安全保存密钥</button>
           <button type="button" disabled={busy||!data.model_key_configured} onClick={()=>save({model_key:''})}>删除密钥</button>
