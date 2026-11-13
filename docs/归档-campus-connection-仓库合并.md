@@ -22,3 +22,7 @@
 删除前已生成并验证 `build/repository-archive/campus-connection-2026-11-13.bundle`，另保留仓库元数据 JSON。Git bundle 是源码历史备份，不是软件安装副本。
 
 只有在新仓库远端确认包含原提交后，才执行重复仓库删除；最终删除结果以 GitHub 返回及组织仓库列表为准。
+
+## 当前执行结果
+
+完整基线已通过合并提交 `faaa966` 推送至保留仓库 main，并通过远端 commits API 确认原始提交可访问。删除重复仓库的请求返回 HTTP 403，提示当前 CLI 缺少 `delete_repo`；已发起 GitHub 官方设备授权，等待用户完成后继续删除。此时尚未宣称删除成功。
