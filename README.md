@@ -1,4 +1,4 @@
-> 2026-11-13 发布状态：**1.5.1 已发布到 [GitHub Release](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.5.1)**。官网部署受 Sites Git 认证兼容问题阻止，线上仍为 1.2.0；本版请从 GitHub 下载。详见 [发布记录](docs/个人网络助手-1.5.1发布记录.md)。
+> 2026-11-13 发布状态：**1.5.1 已发布到 [GitHub Release](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.5.1)**。官网已迁至 GitHub Pages，提供 1.5.1 下载。详见 [发布记录](docs/个人网络助手-1.5.1发布记录.md)。
 
 > 2026-11-13：Bug v4 三项修复交付 **1.5.1 本地候选版**。见 [v4 修复与验收](docs/个人网络助手-Bug修复与验收-v4.md)。
 
@@ -14,7 +14,7 @@
 - [开发框架 v3](docs/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v8](docs/个人网络助手-开发实施与验收记录-v8.md)
 - [新版私有仓库](https://github.com/new-campus-network/campus-network-connection) · [开发草稿 PR](https://github.com/new-campus-network/campus-network-connection/pull/3)
 
-本轮已发布 [macOS 1.2.0 预览版](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.2.0)，[官网](https://campusnet-manager.nanyu20050927.chatgpt.site)提供公开下载。其他平台状态以官网和验收记录为准。
+本轮已发布 [macOS 1.2.0 预览版](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.2.0)，[官网](https://shangwangtong.nanyuai.top)提供公开下载。其他平台状态以官网和验收记录为准。
 
 开发交接：[分层任务看板 v1](docs/个人网络助手-分层任务看板-v1.md) · [契约与工具交接 v1](docs/个人网络助手-契约与工具交接-v1.md)。
 
