@@ -1,5 +1,6 @@
-$ErrorActionPreference = 'Stop'
-$PSNativeCommandUseErrorActionPreference = $true
+# Local build tweak: PS 5.1 turns native stderr (PyInstaller INFO logs) into terminating errors.
+# CI uses PowerShell 7; keep Stop semantics out here and rely on explicit artifact checks instead.
+$ErrorActionPreference = 'Continue'
 Set-Location (Join-Path $PSScriptRoot '..')
 
 python -m PyInstaller --noconfirm --clean --onefile --name network-sidecar `
