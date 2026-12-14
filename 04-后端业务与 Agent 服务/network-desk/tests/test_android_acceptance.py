@@ -65,7 +65,7 @@ class AndroidAcceptanceProbeTests(unittest.TestCase):
                     run_profile_store_probe(root)
 
     def test_workflow_and_emulator_script_keep_probe_isolated(self):
-        workflow = (ROOT / ".github/workflows/mobile.yml").read_text(encoding="utf-8")
+        workflow = (ROOT.parents[1] / ".github/workflows/mobile.yml").read_text(encoding="utf-8")
         script = (ROOT / "scripts/android_emulator_smoke.sh").read_text(encoding="utf-8")
         main = (ROOT / "mobile/main.py").read_text(encoding="utf-8")
         self.assertIn("RUN_EMULATOR_ACCEPTANCE_PROBE", workflow)

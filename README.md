@@ -1,8 +1,8 @@
-> 2026-11-13 发布状态：**1.5.1 已发布到 [GitHub Release](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.5.1)**。官网已迁至 GitHub Pages，提供 1.5.1 下载。详见 [发布记录](docs/个人网络助手-1.5.1发布记录.md)。
+> 2026-11-13 发布状态：**1.5.1 已发布到 [GitHub Release](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.5.1)**。官网已迁至 GitHub Pages，提供 1.5.1 下载。详见 [发布记录](./01-需求与架构设计/项目文档/个人网络助手-1.5.1发布记录.md)。
 
-> 2026-11-13：Bug v4 三项修复交付 **1.5.1 本地候选版**。见 [v4 修复与验收](docs/个人网络助手-Bug修复与验收-v4.md)。
+> 2026-11-13：Bug v4 三项修复交付 **1.5.1 本地候选版**。见 [v4 修复与验收](./01-需求与架构设计/项目文档/个人网络助手-Bug修复与验收-v4.md)。
 
-> 2026-11-12：Bug v3 已完成 macOS 修复，当前本地候选版 **1.5.0**。见 [Bug v3 修复与验收](docs/个人网络助手-Bug修复与验收-v3.md)。本轮未发布 GitHub Release 或更新官网。
+> 2026-11-12：Bug v3 已完成 macOS 修复，当前本地候选版 **1.5.0**。见 [Bug v3 修复与验收](./01-需求与架构设计/项目文档/个人网络助手-Bug修复与验收-v3.md)。本轮未发布 GitHub Release 或更新官网。
 
 # 上网通
 
@@ -10,15 +10,15 @@
 
 当前桌面开发候选为 **1.2.1**；Android候选为 **5.7.0**，iOS提供原生Xcode工程。最新跨平台构建受GitHub Actions月度包含额度耗尽及额外预算为零影响，不能当成正式发布版本。
 
-- [需求 PRD v5](docs/产品需求文档-上网通-PRD-v5.md) · [功能 v5](docs/个人网络助手-功能框架-v5.md) · [技术 v7](docs/个人网络助手-技术框架-v7.md)
-- [开发框架 v3](docs/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v8](docs/个人网络助手-开发实施与验收记录-v8.md)
+- [需求 PRD v5](./01-需求与架构设计/项目文档/产品需求文档-上网通-PRD-v5.md) · [功能 v5](./01-需求与架构设计/项目文档/个人网络助手-功能框架-v5.md) · [技术 v7](./01-需求与架构设计/项目文档/个人网络助手-技术框架-v7.md)
+- [开发框架 v3](./01-需求与架构设计/项目文档/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v8](./01-需求与架构设计/项目文档/个人网络助手-开发实施与验收记录-v8.md)
 - [新版私有仓库](https://github.com/new-campus-network/campus-network-connection) · [开发草稿 PR](https://github.com/new-campus-network/campus-network-connection/pull/3)
 
 本轮已发布 [macOS 1.2.0 预览版](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.2.0)，[官网](https://shangwangtong.nanyuai.top)提供公开下载。其他平台状态以官网和验收记录为准。
 
-开发交接：[分层任务看板 v1](docs/个人网络助手-分层任务看板-v1.md) · [契约与工具交接 v1](docs/个人网络助手-契约与工具交接-v1.md)。
+开发交接：[分层任务看板 v1](./01-需求与架构设计/项目文档/个人网络助手-分层任务看板-v1.md) · [契约与工具交接 v1](./01-需求与架构设计/项目文档/个人网络助手-契约与工具交接-v1.md)。
 
-剩余验收及外部条件见[未完成清单 v2](docs/个人网络助手-未完成事项清单-v2.md)。
+剩余验收及外部条件见[未完成清单 v2](./01-需求与架构设计/项目文档/个人网络助手-未完成事项清单-v2.md)。
 
 内网测速：另一台电脑先在“测速与质量”开启临时内网测速服务，将地址和配对码填入客户端。桌面可双向充当服务端/客户端，Android和iOS作为客户端；需要设备在可信局域网相互可达。测值为设备间传输能力，不代表宽带速度。
 
@@ -156,6 +156,25 @@ PYTHON_BIN="$(pwd)/.venv/bin/python" ./scripts/build_macos.sh
 
 MIT（详见 LICENSE，保留原作者 Bigsk 版权声明）
 
-本地 1.3.0 候选版正在验证六项界面与代理导入改进，详见 [Bug 修复与验收](docs/个人网络助手-Bug修复与验收-v1.md)。公开官网仍为已发布版本。
+本地 1.3.0 候选版正在验证六项界面与代理导入改进，详见 [Bug 修复与验收](./01-需求与架构设计/项目文档/个人网络助手-Bug修复与验收-v1.md)。公开官网仍为已发布版本。
 
-本地 1.4.0 候选版实现 Bug 清单 v2 的布局、模型设置及应用内更新改进，见 [v2 验收记录](docs/个人网络助手-Bug修复与验收-v2.md)。公开更新源目前仍指向已发布安装包，不自动升级为未经发布的候选包。
+本地 1.4.0 候选版实现 Bug 清单 v2 的布局、模型设置及应用内更新改进，见 [v2 验收记录](./01-需求与架构设计/项目文档/个人网络助手-Bug修复与验收-v2.md)。公开更新源目前仍指向已发布安装包，不自动升级为未经发布的候选包。
+
+## 工程索引
+
+本地检查与运行见 [12-本地运行](12-本地运行/README.md)，官网源码见 [官网](<02-前端多端/官网/index.html>)。
+
+| 目录 | 内容 |
+| --- | --- |
+| [01-需求与架构设计](<01-需求与架构设计/README.md>) | 项目文档、交接与工作记录。 |
+| [02-前端多端](<02-前端多端/README.md>) | GitHub Pages 官网在 `官网/`。桌面、iOS、Android 与 Python 共用代码的相对路径由 04 层工作区统一管理。 |
+| [03-API 网关](<03-API 网关/README.md>) | 网关能力随本机控制台和 Python 服务实现，见 04 层工作区的 `web_console.py` 与 `backend/`。 |
+| [04-后端业务与 Agent 服务](<04-后端业务与 Agent 服务/README.md>) | `network-desk/` 保持 Python 导入、Tauri sidecar、原生工程和移动打包的相对路径。桌面前端在 `frontend/`，移动端在 `ios/` 和 `mobile/`。 |
+| [05-中间件与通信](<05-中间件与通信/README.md>) | 接口契约、代理与 IKEv2 位于 04 层工作区的 `contract/`、`ikev2/` 和代理模块。 |
+| [06-存储层](<06-存储层/README.md>) | SQLite 与状态文件由 04 层工作区的 `backend/storage.py` 等模块管理。运行配置与仓库内日志见 12 层。 |
+| [07-AI 模型层](<07-AI 模型层/README.md>) | 模型接入、Agent 策略和工具定义在 04 层工作区的 `backend/` 和 `contract/`。 |
+| [08-测试与安全加固](<08-测试与安全加固/README.md>) | 回归测试与验收脚本随工作区保留在 `tests/` 和 `scripts/`，本地入口提供测试命令。 |
+| [09-容器化与 CI／CD](<09-容器化与 CI／CD/README.md>) | GitHub Actions 位于仓库根目录的 `.github/workflows/`。 |
+| [10-部署上架](<10-部署上架/README.md>) | 打包脚本随工作区的 `scripts/` 管理，官网部署来自 02 层，已有包在 12 层。 |
+| [11-监控运营与迭代](<11-监控运营与迭代/README.md>) | 版本变更在 `CHANGELOG.md`。运行日志在 12 层。 |
+| [12-本地运行](<12-本地运行/README.md>) | 本地入口、配置、环境、缓存、构建产物和发布包。 |

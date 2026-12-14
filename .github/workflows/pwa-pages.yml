@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "pwa/**"
+      - "02-前端多端/官网/**"
       - ".github/workflows/pwa-pages.yml"
   workflow_dispatch:
 
@@ -36,14 +36,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download network-desk-v1.5.1 --repo "$GITHUB_REPOSITORY" \
-            --pattern "NetworkDesk-macOS-arm64-v1.5.1.zip*" --dir pwa/downloads
-          cd pwa/downloads
+            --pattern "NetworkDesk-macOS-arm64-v1.5.1.zip*" --dir "02-前端多端/官网/downloads"
+          cd "02-前端多端/官网/downloads"
           sha256sum --check --strict NetworkDesk-macOS-arm64-v1.5.1.zip.sha256
 
       - name: Upload PWA static files
         uses: actions/upload-pages-artifact@v4
         with:
-          path: pwa
+          path: "02-前端多端/官网"
 
       - name: Deploy to GitHub Pages
         id: deployment

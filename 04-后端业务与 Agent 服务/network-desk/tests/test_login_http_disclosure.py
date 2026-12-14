@@ -22,7 +22,7 @@ class LoginHttpDisclosureTests(unittest.TestCase):
         self.assertIn("HTTPS 地址会按配置使用且不会降级", source)
 
     def test_user_docs_disclose_http_login(self):
-        for relative in ("docs/用户使用手册.md", "mobile/README.md"):
+        for relative in ("../../01-需求与架构设计/项目文档/用户使用手册.md", "mobile/README.md"):
             source = (ROOT / relative).read_text(encoding="utf-8")
             self.assertIn(DISCLOSURE, source, relative)
             self.assertIn("账号和密码", source, relative)

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class WindowsVmUiAcceptanceTests(unittest.TestCase):
     def test_desktop_candidate_runs_the_windows_ui_acceptance_script(self):
-        workflow = (ROOT / ".github/workflows/desktop-candidate.yml").read_text(
+        workflow = (ROOT.parents[1] / ".github/workflows/desktop-candidate.yml").read_text(
             encoding="utf-8"
         )
         self.assertIn("windows_vm_ui_acceptance.ps1", workflow)
@@ -21,7 +21,7 @@ class WindowsVmUiAcceptanceTests(unittest.TestCase):
         self.assertGreaterEqual(workflow.count("-RunPersistenceProbe"), 2)
 
     def test_desktop_candidate_detects_changes_across_the_entire_pull_request(self):
-        workflow = (ROOT / ".github/workflows/desktop-candidate.yml").read_text(
+        workflow = (ROOT.parents[1] / ".github/workflows/desktop-candidate.yml").read_text(
             encoding="utf-8"
         )
         detector = workflow.split("id: check", 1)[1].split("build-candidate:", 1)[0]

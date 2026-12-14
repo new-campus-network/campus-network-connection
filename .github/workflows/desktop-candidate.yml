@@ -16,6 +16,10 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: "04-后端业务与 Agent 服务/network-desk"
+
 jobs:
   detect-candidate-changes:
     name: Check whether the latest commit changes the app
@@ -55,7 +59,7 @@ jobs:
           fi
           while IFS= read -r path; do
             case "$path" in
-              docs/*|*.md) ;;
+              01-需求与架构设计/*|*.md) ;;
               *) echo "build_candidate=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
             esac
           done <<< "$changed"
@@ -178,8 +182,8 @@ jobs:
         with:
           name: campusnetmanager-windows-candidate
           path: |
-            dist/windows/CampusNetManager-windows.exe
-            dist/windows/CampusNetManager-windows.exe.sha256
+            04-后端业务与 Agent 服务/network-desk/dist/windows/CampusNetManager-windows.exe
+            04-后端业务与 Agent 服务/network-desk/dist/windows/CampusNetManager-windows.exe.sha256
 
       - name: Upload Windows VM UI acceptance report
         if: always() && matrix.target == 'windows'
@@ -187,12 +191,12 @@ jobs:
         with:
           name: campusnetmanager-windows-vm-ui-acceptance
           path: |
-            dist/windows/windows-ui-acceptance.txt
-            dist/windows/windows-ui-wizard-before.png
-            dist/windows/windows-ui-wizard-after.png
-            dist/windows/windows-release-ui-acceptance.txt
-            dist/windows/windows-release-wizard-before.png
-            dist/windows/windows-release-wizard-after.png
+            04-后端业务与 Agent 服务/network-desk/dist/windows/windows-ui-acceptance.txt
+            04-后端业务与 Agent 服务/network-desk/dist/windows/windows-ui-wizard-before.png
+            04-后端业务与 Agent 服务/network-desk/dist/windows/windows-ui-wizard-after.png
+            04-后端业务与 Agent 服务/network-desk/dist/windows/windows-release-ui-acceptance.txt
+            04-后端业务与 Agent 服务/network-desk/dist/windows/windows-release-wizard-before.png
+            04-后端业务与 Agent 服务/network-desk/dist/windows/windows-release-wizard-after.png
           if-no-files-found: warn
 
       - name: Upload macOS candidate
@@ -201,5 +205,5 @@ jobs:
         with:
           name: campusnetmanager-macos-candidate
           path: |
-            dist/macos/CampusNetManager-macOS-arm64-candidate.zip
-            dist/macos/CampusNetManager-macOS-arm64-candidate.zip.sha256
+            04-后端业务与 Agent 服务/network-desk/dist/macos/CampusNetManager-macOS-arm64-candidate.zip
+            04-后端业务与 Agent 服务/network-desk/dist/macos/CampusNetManager-macOS-arm64-candidate.zip.sha256

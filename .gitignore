@@ -40,3 +40,25 @@ network_history.jsonl
 
 # 敏感值扫描用的本地词表 (绝不入库)
 .secrets.local
+
+# 项目本地运行，保留目录内的说明与脚本。
+/12-本地运行/配置/
+/12-本地运行/依赖/
+/12-本地运行/缓存/
+/12-本地运行/数据/
+/12-本地运行/资料/
+/12-本地运行/构建产物/
+/12-本地运行/发布包/
+/12-本地运行/验收产物/
+/12-本地运行/日志/
+.venv-v3/
+.ruff_cache/
+**/src-tauri/gen/
+**/src-tauri/target/
+
+
+!**/Cargo.lock
+!**/mobile/buildozer.spec
+!**/requirements.lock
+
+**/src-tauri/target

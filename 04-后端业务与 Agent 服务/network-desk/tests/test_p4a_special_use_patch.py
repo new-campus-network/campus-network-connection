@@ -58,15 +58,15 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
         self.assertGreaterEqual(app_source.count("font_name=_FONT_NAME"), 6)
 
     def test_android_emulator_workflow_enables_kvm_before_launch(self):
-        workflow = (Path(__file__).parents[1] / ".github" / "workflows" / "mobile.yml").read_text(
+        workflow = (Path(__file__).parents[3] / ".github" / "workflows" / "mobile.yml").read_text(
             encoding="utf-8"
         )
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("branches: [codex/full-project-closure, codex/full-functional-delivery]", workflow)
-        self.assertIn("- mobile/**", workflow)
-        self.assertIn("- scripts/android_emulator_smoke.sh", workflow)
-        self.assertIn("cp -r mobile/assets build_mobile/", workflow)
-        self.assertIn("cp mobile/startup_status.py mobile/scene_ui.py mobile/network_tasks.py mobile/network_identity.py build_mobile/", workflow)
+        self.assertIn("network-desk/mobile/**", workflow)
+        self.assertIn("network-desk/scripts/android_emulator_smoke.sh", workflow)
+        self.assertIn('cp -r mobile/assets "$GITHUB_WORKSPACE"/build_mobile/', workflow)
+        self.assertIn('cp mobile/startup_status.py mobile/scene_ui.py mobile/network_tasks.py mobile/network_identity.py "$GITHUB_WORKSPACE"/build_mobile/', workflow)
         self.assertIn("assets/NotoSansSC.ttf", workflow)
         self.assertIn("assets/private.tar", workflow)
         kvm_step = workflow.index("启用 GitHub runner 的 KVM 权限")
@@ -81,10 +81,10 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
 
     def test_android_release_uses_verified_api36_apk_for_direct_download(self):
         root = Path(__file__).parents[1]
-        mobile_workflow = (root / ".github" / "workflows" / "mobile.yml").read_text(
+        mobile_workflow = (root.parents[1] / ".github" / "workflows" / "mobile.yml").read_text(
             encoding="utf-8"
         )
-        release_workflow = (root / ".github" / "workflows" / "ci.yml").read_text(
+        release_workflow = (root.parents[1] / ".github" / "workflows" / "ci.yml").read_text(
             encoding="utf-8"
         )
         self.assertIn("workflow_call:", mobile_workflow)
@@ -132,10 +132,10 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
 
     def test_emulator_smoke_runs_as_one_shell_script(self):
         root = Path(__file__).parents[1]
-        workflow = (root / ".github" / "workflows" / "mobile.yml").read_text(
+        workflow = (root.parents[1] / ".github" / "workflows" / "mobile.yml").read_text(
             encoding="utf-8"
         )
-        self.assertIn("script: bash scripts/android_emulator_smoke.sh", workflow)
+        self.assertIn("bash scripts/android_emulator_smoke.sh", workflow)
         smoke = (root / "scripts" / "android_emulator_smoke.sh").read_text(
             encoding="utf-8"
         )
@@ -143,12 +143,12 @@ class P4aSpecialUsePatchTests(unittest.TestCase):
         self.assertIn('apk="$(find "$artifact_dir/bin"', smoke)
         self.assertIn('pid="$(adb shell pidof "$package_name"', smoke)
         self.assertIn("trap capture_evidence EXIT", smoke)
-        self.assertIn("scripts/check_android_screenshot.py", smoke)
+        self.assertIn("$script_dir/check_android_screenshot.py", smoke)
         self.assertIn("CNM_NETWORK_STATUS_READY:", smoke)
         self.assertIn("seq 1 30", smoke)
         self.assertLess(
             smoke.index("network_status_ready=1"),
-            smoke.index("scripts/check_android_screenshot.py"),
+            smoke.index("$script_dir/check_android_screenshot.py"),
         )
         self.assertIn("seq 1 10", smoke)
 

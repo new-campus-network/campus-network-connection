@@ -32,29 +32,33 @@ on:
     branches: [codex/full-project-closure, codex/full-functional-delivery]
     paths:
       - .github/workflows/mobile.yml
-      - mobile/**
-      - core/**
-      - scripts/android_emulator_smoke.sh
-      - scripts/android_emulator_profile_fixture.json
-      - scripts/check_android_screenshot.py
-      - scripts/patch_p4a_special_use.py
-      - tests/test_p4a_special_use_patch.py
-      - tests/test_android_acceptance.py
+      - "04-后端业务与 Agent 服务/network-desk/mobile/**"
+      - "04-后端业务与 Agent 服务/network-desk/core/**"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/android_emulator_smoke.sh"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/android_emulator_profile_fixture.json"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/check_android_screenshot.py"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/patch_p4a_special_use.py"
+      - "04-后端业务与 Agent 服务/network-desk/tests/test_p4a_special_use_patch.py"
+      - "04-后端业务与 Agent 服务/network-desk/tests/test_android_acceptance.py"
   pull_request:
     paths:
       - .github/workflows/mobile.yml
-      - mobile/**
-      - core/**
-      - scripts/android_emulator_smoke.sh
-      - scripts/android_emulator_profile_fixture.json
-      - scripts/check_android_screenshot.py
-      - scripts/patch_p4a_special_use.py
-      - tests/test_p4a_special_use_patch.py
-      - tests/test_android_acceptance.py
+      - "04-后端业务与 Agent 服务/network-desk/mobile/**"
+      - "04-后端业务与 Agent 服务/network-desk/core/**"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/android_emulator_smoke.sh"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/android_emulator_profile_fixture.json"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/check_android_screenshot.py"
+      - "04-后端业务与 Agent 服务/network-desk/scripts/patch_p4a_special_use.py"
+      - "04-后端业务与 Agent 服务/network-desk/tests/test_p4a_special_use_patch.py"
+      - "04-后端业务与 Agent 服务/network-desk/tests/test_android_acceptance.py"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: "04-后端业务与 Agent 服务/network-desk"
 
 jobs:
   build-apk:
@@ -75,22 +79,22 @@ jobs:
 
       - name: 组装打包目录 (UI + foreground service + core)
         run: |
-          mkdir -p build_mobile
-          cp mobile/main.py mobile/buildozer.spec build_mobile/
-          cp mobile/startup_status.py mobile/scene_ui.py mobile/network_tasks.py mobile/network_identity.py build_mobile/
-          cp mobile/report_export.py mobile/agent_runtime.py build_mobile/
-          cp backend/lan_speed.py build_mobile/
-          cp backend/privacy.py build_mobile/
-          cp mobile/guard_service.py build_mobile/
-          cp -r mobile/services build_mobile/
-          cp -r mobile/assets build_mobile/
-          cp -r mobile/java build_mobile/
-          cp -r core build_mobile/
-          ls build_mobile
+          mkdir -p "$GITHUB_WORKSPACE"/build_mobile
+          cp mobile/main.py mobile/buildozer.spec "$GITHUB_WORKSPACE"/build_mobile/
+          cp mobile/startup_status.py mobile/scene_ui.py mobile/network_tasks.py mobile/network_identity.py "$GITHUB_WORKSPACE"/build_mobile/
+          cp mobile/report_export.py mobile/agent_runtime.py "$GITHUB_WORKSPACE"/build_mobile/
+          cp backend/lan_speed.py "$GITHUB_WORKSPACE"/build_mobile/
+          cp backend/privacy.py "$GITHUB_WORKSPACE"/build_mobile/
+          cp mobile/guard_service.py "$GITHUB_WORKSPACE"/build_mobile/
+          cp -r mobile/services "$GITHUB_WORKSPACE"/build_mobile/
+          cp -r mobile/assets "$GITHUB_WORKSPACE"/build_mobile/
+          cp -r mobile/java "$GITHUB_WORKSPACE"/build_mobile/
+          cp -r core "$GITHUB_WORKSPACE"/build_mobile/
+          ls "$GITHUB_WORKSPACE"/build_mobile
 
       - name: 仅在获选的模拟器验收构建中加入探针模块
         if: inputs.run_emulator_acceptance_probe || (github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'pull_request'
-        run: cp mobile/android_acceptance.py build_mobile/
+        run: cp mobile/android_acceptance.py "$GITHUB_WORKSPACE"/build_mobile/
 
       - name: 准备固定版本 python-for-android 并补充 special-use 说明
         run: |
@@ -111,7 +115,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('mobile/buildozer.spec') }}
+          key: buildozer-${{ runner.os }}-${{ hashFiles('04-后端业务与 Agent 服务/network-desk/mobile/buildozer.spec') }}
           restore-keys: buildozer-${{ runner.os }}-
 
       - name: 安装 Android 交叉编译依赖
@@ -130,7 +134,7 @@ jobs:
         run: |
           python3 -c "
           import os
-          p = 'build_mobile/buildozer.spec'
+          p = os.path.join(os.environ['GITHUB_WORKSPACE'], 'build_mobile', 'buildozer.spec')
           s = open(p).read()
           assert 'android.sdk_path' not in s
           s = s.replace('[app]', '[app]\nandroid.sdk_path = ' + os.environ['ANDROID_HOME']
@@ -158,7 +162,7 @@ jobs:
       - name: 校验 APK 中的前台服务声明
         run: |
           set -euo pipefail
-          apk=$(find build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
+          apk=$(find "$GITHUB_WORKSPACE"/build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$apk"
           python scripts/sync_version.py --check
           app_version=$(python -c 'from keepalive_core import APP_VERSION; print(APP_VERSION)')
@@ -213,7 +217,7 @@ jobs:
           key_store="$RUNNER_TEMP/campusnetmanager-release.p12"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_store"
           chmod 600 "$key_store"
-          apk=$(find build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
+          apk=$(find "$GITHUB_WORKSPACE"/build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$apk"
           build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$build_tools/apksigner" sign \
@@ -242,7 +246,7 @@ jobs:
             echo "::error::Release tag $GITHUB_REF_NAME does not match app version v$app_version."
             exit 1
           fi
-          apk=$(find build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
+          apk=$(find "$GITHUB_WORKSPACE"/build_mobile/bin -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$apk"
           suffix="-debug"
           if [[ "$SIGNED_BUILD" == "true" ]]; then suffix=""; fi
@@ -252,7 +256,7 @@ jobs:
 
       - name: 在模拟器启动前释放已完成的跨编译中间文件
         run: |
-          rm -rf build_mobile/.buildozer/android/platform/build-*
+          rm -rf "$GITHUB_WORKSPACE"/build_mobile/.buildozer/android/platform/build-*
           df -h /
 
       - name: 启用 GitHub runner 的 KVM 权限
@@ -284,7 +288,7 @@ jobs:
           disable-animations: true
           # android-emulator-runner executes each script line in its own shell;
           # run one script file so APK/PID variables and control flow persist.
-          script: bash scripts/android_emulator_smoke.sh
+          script: cd "04-后端业务与 Agent 服务/network-desk" && bash scripts/android_emulator_smoke.sh
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v7

@@ -16,8 +16,9 @@ import sys
 
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE_FILE = os.path.join(PROJECT_DIR, "keepalive_core.py")
-README_FILE = os.path.join(PROJECT_DIR, "README.md")
-CHANGELOG_FILE = os.path.join(PROJECT_DIR, "CHANGELOG.md")
+REPO_DIR = os.path.abspath(os.path.join(PROJECT_DIR, "..", ".."))
+README_FILE = os.path.join(REPO_DIR, "README.md")
+CHANGELOG_FILE = os.path.join(REPO_DIR, "11-监控运营与迭代", "CHANGELOG.md")
 MOBILE_SPEC_FILE = os.path.join(PROJECT_DIR, "mobile", "buildozer.spec")
 
 BADGE_RE = re.compile(

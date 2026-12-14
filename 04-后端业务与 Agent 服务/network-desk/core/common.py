@@ -45,9 +45,21 @@ elif getattr(sys, "frozen", False):
 else:
     # 源码开发运行: 项目根目录 (common.py 位于 core/ 子包, 需上溯一级)
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    local_root = os.path.abspath(os.path.join(BASE_DIR, "..", "..", "12-本地运行"))
+    # 本地工作区使用集中配置；独立源码和打包应用沿用各自的默认位置。
+    local_config = os.path.join(local_root, "配置")
+    config_dir = os.environ.get("CNM_LOCAL_CONFIG_DIR") or (
+        local_config if os.path.isdir(local_config) else BASE_DIR
+    )
+    local_logs = os.path.join(local_root, "日志")
+    log_dir = os.environ.get("CNM_LOCAL_LOG_DIR") or (
+        local_logs if os.path.isdir(local_logs) else BASE_DIR
+    )
+    BASE_DIR = config_dir
+    os.makedirs(log_dir, exist_ok=True)
 os.makedirs(BASE_DIR, exist_ok=True)
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
-LOG_PATH = os.path.join(BASE_DIR, "keepalive.log")
+LOG_PATH = os.path.join(log_dir if not getattr(sys, "frozen", False) else BASE_DIR, "keepalive.log")
 LOCK_PATH = os.path.join(BASE_DIR, "keepalive.lock")
 HISTORY_PATH = os.path.join(BASE_DIR, "network_history.jsonl")
 KEYCHAIN_SERVICE = "com.campusnettools.campusnetmanager"

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-workspace="${GITHUB_WORKSPACE:-$(pwd)}"
+workspace="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
 artifact_dir="$workspace/build_mobile"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
 package_name="org.campusnettools.campusnetmanager"
 log_file="$artifact_dir/emulator-logcat.txt"
 screen_file="$artifact_dir/emulator-screen.png"
 probe_enabled="${RUN_EMULATOR_ACCEPTANCE_PROBE:-false}"
-fixture_file="$workspace/scripts/android_emulator_profile_fixture.json"
+fixture_file="$script_dir/android_emulator_profile_fixture.json"
 apk=""
 pid=""
 original_wifi=""
@@ -294,7 +295,7 @@ fi
 for attempt in $(seq 1 10); do
   adb shell screencap -p /sdcard/campusnetmanager.png
   adb pull /sdcard/campusnetmanager.png "$screen_file"
-  if python "$workspace/scripts/check_android_screenshot.py" "$screen_file"; then
+  if python "$script_dir/check_android_screenshot.py" "$screen_file"; then
     exit 0
   fi
   sleep 2

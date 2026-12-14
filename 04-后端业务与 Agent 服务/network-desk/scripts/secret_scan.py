@@ -35,7 +35,7 @@ try:
 except (AttributeError, ValueError):
     pass
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 SUFFIXES = (".py", ".md", ".sh", ".json", ".txt", ".yml", ".yaml", ".cfg", ".ini")
 
@@ -65,7 +65,7 @@ PLACEHOLDER = {
 }
 
 # 这些文件里出现"像密码"的字符串属于文档示例, 但仍然是重点观察对象
-HINT_FILES = ("HANDOFF.md", "README.md", "CHANGELOG.md")
+HINT_FILES = ("01-需求与架构设计/HANDOFF.md", "README.md", "11-监控运营与迭代/CHANGELOG.md")
 
 # 行内豁免标记: 测试夹具里的假值等, 在该行写这个注释即可跳过
 ALLOW_MARK = "secret-scan:allow"
@@ -81,8 +81,8 @@ def tracked_files():
     被 `.gitignore` 排除的文件(.secrets.local / config.json 等)仍然不扫。
     """
     out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
-        cwd=REPO_ROOT, capture_output=True, text=True).stdout.split()
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=REPO_ROOT, capture_output=True, encoding="utf-8", check=True).stdout.split("\0")
     return [f for f in out if f.endswith(SUFFIXES)]
 
 

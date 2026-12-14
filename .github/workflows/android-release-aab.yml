@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: "04-后端业务与 Agent 服务/network-desk"
+
 jobs:
   build-aab:
     name: Build and verify Android App Bundle
@@ -37,13 +41,13 @@ jobs:
 
       - name: Assemble mobile package
         run: |
-          mkdir -p build_mobile
-          cp mobile/main.py mobile/buildozer.spec build_mobile/
-          cp mobile/startup_status.py build_mobile/
-          cp mobile/guard_service.py build_mobile/
-          cp -r mobile/services build_mobile/
-          cp -r mobile/java build_mobile/
-          cp -r core build_mobile/
+          mkdir -p "$GITHUB_WORKSPACE"/build_mobile
+          cp mobile/main.py mobile/buildozer.spec "$GITHUB_WORKSPACE"/build_mobile/
+          cp mobile/startup_status.py "$GITHUB_WORKSPACE"/build_mobile/
+          cp mobile/guard_service.py "$GITHUB_WORKSPACE"/build_mobile/
+          cp -r mobile/services "$GITHUB_WORKSPACE"/build_mobile/
+          cp -r mobile/java "$GITHUB_WORKSPACE"/build_mobile/
+          cp -r core "$GITHUB_WORKSPACE"/build_mobile/
 
       - name: Prepare pinned python-for-android source
         run: |
@@ -55,7 +59,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('mobile/buildozer.spec') }}
+          key: buildozer-${{ runner.os }}-${{ hashFiles('04-后端业务与 Agent 服务/network-desk/mobile/buildozer.spec') }}
           restore-keys: buildozer-${{ runner.os }}-
 
       - name: Install build dependencies
@@ -98,7 +102,7 @@ jobs:
           fi
           python3 - <<'PY'
           import os
-          path = 'build_mobile/buildozer.spec'
+          path = os.path.join(os.environ['GITHUB_WORKSPACE'], 'build_mobile', 'buildozer.spec')
           text = open(path, encoding='utf-8').read()
           assert 'android.sdk_path' not in text
           text = text.replace('[app]', '[app]\nandroid.release_artifact = aab', 1)
@@ -118,7 +122,7 @@ jobs:
       - name: Remove temporary review signature
         if: inputs.signing == 'unsigned'
         run: |
-          mapfile -t bundles < <(find build_mobile/bin -maxdepth 1 -type f -name '*.aab' -print)
+          mapfile -t bundles < <(find "$GITHUB_WORKSPACE"/build_mobile/bin -maxdepth 1 -type f -name '*.aab' -print)
           test "${#bundles[@]}" -eq 1
           python3 - "${bundles[0]}" <<'PY'
           import os
@@ -152,7 +156,7 @@ jobs:
       - name: Verify signed AAB
         if: inputs.signing == 'signed'
         run: |
-          mapfile -t bundles < <(find build_mobile/bin -maxdepth 1 -type f -name '*.aab' -print)
+          mapfile -t bundles < <(find "$GITHUB_WORKSPACE"/build_mobile/bin -maxdepth 1 -type f -name '*.aab' -print)
           test "${#bundles[@]}" -eq 1
           unzip -t "${bundles[0]}"
           jarsigner -verify "${bundles[0]}"
@@ -160,7 +164,7 @@ jobs:
       - name: Verify unsigned AAB is clearly unsigned
         if: inputs.signing == 'unsigned'
         run: |
-          mapfile -t bundles < <(find build_mobile/bin -maxdepth 1 -type f -name '*.aab' -print)
+          mapfile -t bundles < <(find "$GITHUB_WORKSPACE"/build_mobile/bin -maxdepth 1 -type f -name '*.aab' -print)
           test "${#bundles[@]}" -eq 1
           unzip -t "${bundles[0]}"
           if unzip -Z1 "${bundles[0]}" | grep -E '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$'; then
@@ -172,6 +176,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: campusnet-android-api36-${{ inputs.signing }}-aab
-          path: build_mobile/bin/*.aab
+          path: "build_mobile/bin/*.aab"
           if-no-files-found: error
           retention-days: 30
