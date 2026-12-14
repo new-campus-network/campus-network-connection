@@ -19,7 +19,7 @@ python_bin="${PYTHON_BIN:-python3.12}"
   cd frontend
   npm run tauri -- build --config src-tauri/bundle.macos.json -- --locked
 )
-bundle=frontend/src-tauri/target/release/bundle/macos/个人网络助手.app
+bundle=frontend/src-tauri/target/release/bundle/macos/上网通.app
 # The one-file bootloader loads Python from its extraction directory. Keep the
 # main Tauri binary's hardened signature, and ad-hoc sign the sidecar without
 # library validation before sealing the enclosing bundle again.

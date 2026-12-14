@@ -41,7 +41,7 @@ Latest iOS-specific source verification: Simulator run `39015990577` on head `92
 
 The later Android-only `core/auth.py` HTTPS transport change (`f9c6d73`) did not modify iOS files. The latest iOS-specific build remains the 927c142 run above; it does not validate iOS behavior against the later shared core login implementation.
 
-## 新版个人网络助手（1.1.0）
+## 新版上网通（1.1.0）
 
 直接打开 `CampusNetCompanion.xcodeproj`，选择共享 scheme `CampusNetCompanion`。不需要 XcodeGen 或第三方 Swift 包。iOS 17 起可用；在 Signing & Capabilities 选择自己的 Personal Team 后安装到授权 iPhone。模拟器可使用 `CODE_SIGNING_ALLOWED=NO` 构建和测试。
 

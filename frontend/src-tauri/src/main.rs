@@ -501,7 +501,7 @@ fn main() {
                     if let Some(items) = value["notifications"].as_array() {
                         for item in items {
                             let _ = handle.notification().builder()
-                                .title(item["title"].as_str().unwrap_or("个人网络助手"))
+                                .title(item["title"].as_str().unwrap_or("上网通"))
                                 .body(item["body"].as_str().unwrap_or("网络状态变化"))
                                 .show();
                         }
@@ -509,11 +509,11 @@ fn main() {
                 }
             });
             use tauri::menu::{Menu, MenuItem};
-            let show = MenuItem::with_id(app, "show", "打开个人网络助手", true, None::<&str>)?;
+            let show = MenuItem::with_id(app, "show", "打开上网通", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出并停止后台服务", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
             let mut tray = tauri::tray::TrayIconBuilder::with_id("networkdesk")
-                .tooltip("个人网络助手").menu(&menu).show_menu_on_left_click(false)
+                .tooltip("上网通").menu(&menu).show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray,event| {
                     if let tauri::tray::TrayIconEvent::Click { button:tauri::tray::MouseButton::Left, button_state:tauri::tray::MouseButtonState::Up, .. }=event {
                         if let Some(quick)=tray.app_handle().get_webview_window("quick") {

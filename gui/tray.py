@@ -63,7 +63,7 @@ class TrayMixin:
                 import io
                 buffer = io.BytesIO()
                 self._make_tray_icon().save(buffer, format="PNG")
-                self._tray = MacTray("个人网络助手", self._show_from_tray, self._quit_from_tray,
+                self._tray = MacTray("上网通", self._show_from_tray, self._quit_from_tray,
                                      image_png=buffer.getvalue())
                 return True
             except Exception as e:

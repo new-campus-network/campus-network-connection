@@ -19,7 +19,7 @@ struct NetworkHome: View {
     @FocusState private var focusedInput: InputField?
     var body: some View {
         NavigationStack { Form {
-            Section("个人网络助手") {
+            Section("上网通") {
                 Picker("使用场景",selection:$scene) {
                     Text("请选择").tag("unselected");Text("校园网").tag("campus");Text("家庭 Wi-Fi").tag("home")
                 }.onChange(of:scene) { _, _ in model.cancel();speedConfirmation=false;lanConfirmation=false }
@@ -39,7 +39,7 @@ struct NetworkHome: View {
                 Section("内网测速（设备之间）") {
                     TextField("电脑端测速地址 http://192.168.x.x:端口",text:$lanAddress).focused($focusedInput,equals:.lan).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("临时配对码",text:$lanCode)
-                    Text("另一台电脑先打开个人网络助手的内网测速服务。仅在可信局域网使用；设备需允许相互访问。这不测宽带速度。手机端作为测速客户端。")
+                    Text("另一台电脑先打开上网通的内网测速服务。仅在可信局域网使用；设备需允许相互访问。这不测宽带速度。手机端作为测速客户端。")
                     Button("内网测速（预算2MB）") {lanConfirmation=true}.disabled(model.running)
                 }
                 if scene=="campus" {
@@ -92,7 +92,7 @@ struct NetworkHome: View {
                     catch {model.message="钥匙串保存失败。"}
                 }
             }
-        }.navigationTitle("个人网络助手")
+        }.navigationTitle("上网通")
             .confirmationDialog("内网测速消耗约1.9MB载荷，只连接填写的局域网设备。",isPresented:$lanConfirmation) {
                 Button("开始内网测速") {model.startLAN(scene:scene,address:lanAddress,code:lanCode,label:location);lanCode=""}
                 Button("取消",role:.cancel) {}

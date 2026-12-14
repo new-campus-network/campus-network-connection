@@ -1,5 +1,5 @@
 {
-  "productName": "个人网络助手",
+  "productName": "上网通",
   "version": "1.5.1",
   "identifier": "com.campusnettools.networkdesk",
   "build": {
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "个人网络助手",
+        "title": "上网通",
         "width": 1200,
         "height": 800,
         "minWidth": 900,
@@ -20,7 +20,7 @@
       },
       {
         "label": "quick",
-        "title": "网络助手 · 快捷窗口",
+        "title": "上网通 · 快捷窗口",
         "url": "index.html?quick=1",
         "width": 460,
         "height": 680,

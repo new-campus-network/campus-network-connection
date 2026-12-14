@@ -56,7 +56,7 @@ from startup_status import initial_network_status  # noqa: E402
 _FONT_PATH = os.path.join(_HERE, "assets", "NotoSansSC.ttf")
 _FONT_NAME = _FONT_PATH if os.path.isfile(_FONT_PATH) else "Roboto"
 
-APP_TITLE = "个人网络助手"
+APP_TITLE = "上网通"
 METHODS = [("cmcc", "移动"), ("unicom", "联通"), ("teacher", "教师")]
 BG = (0.043, 0.071, 0.125, 1)
 CARD = (0.075, 0.114, 0.180, 1)

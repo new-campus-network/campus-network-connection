@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "个人网络助手",
-  "short_name": "网络助手",
+  "name": "上网通",
+  "short_name": "上网通",
   "description": "校园网工具下载入口与离线使用指南",
   "lang": "zh-CN",
   "start_url": "./",

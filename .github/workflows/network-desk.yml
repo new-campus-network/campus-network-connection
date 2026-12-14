@@ -97,8 +97,8 @@ jobs:
           sha256sum --check "$mac.sha256" "$win.sha256"
           gh release create "$GITHUB_REF_NAME" "$mac" "$mac.sha256" "$win" "$win.sha256" \
             --verify-tag --latest \
-            --title "个人网络助手 $version" --notes-file - <<'NOTES'
-          - macOS（Apple Silicon）：解压并打开「个人网络助手.app」。采用 ad-hoc 签名。若 Gatekeeper 阻止首次运行，可在确认来源后到「系统设置 → 隐私与安全性」选择「仍要打开」。
+            --title "上网通 $version" --notes-file - <<'NOTES'
+          - macOS（Apple Silicon）：解压并打开「上网通.app」。采用 ad-hoc 签名。若 Gatekeeper 阻止首次运行，可在确认来源后到「系统设置 → 隐私与安全性」选择「仍要打开」。
           - Windows（x64）：解压整个 ZIP 到可写文件夹，双击 NetworkDesk.exe。保留同目录的 network-sidecar.exe。采用自签名，首次运行可能显示 SmartScreen 提示。
           - 两端均内置 Python 服务，ZIP 附 SHA-256 校验文件。Windows 需要 Microsoft Edge WebView2 Runtime。
           NOTES

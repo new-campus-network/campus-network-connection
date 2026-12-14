@@ -56,7 +56,7 @@ class App(ProfileFormMixin, RouterToolsMixin, RouterProxyMixin, RouterConsoleMix
         if not self._acquire_instance_lock():
             self.destroy()
             raise SystemExit(0)
-        self.title("校园网连接管家 v" + core.APP_VERSION)
+        self.title("上网通 v" + core.APP_VERSION)
         screen_w = self.winfo_screenwidth()
         screen_h = self.winfo_screenheight()
         # v5.0.1: 高度适配小屏(13/14 寸可视区往往只有 ~700px),
@@ -238,7 +238,7 @@ class App(ProfileFormMixin, RouterToolsMixin, RouterProxyMixin, RouterConsoleMix
         top.pack(fill="x")
         brand = ttk.Frame(top)
         brand.pack(side="left")
-        ttk.Label(brand, text="校园网连接管家", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(brand, text="上网通", style="Title.TLabel").pack(anchor="w")
         ttk.Label(brand, text="自动识别网络 · 保持校园网稳定在线", style="Sub.TLabel").pack(
             anchor="w", pady=(3, 0))
         verbox = ttk.Frame(top)
