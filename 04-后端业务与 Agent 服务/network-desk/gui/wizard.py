@@ -225,7 +225,7 @@ class WizardMixin:
         txt.pack(fill="both", expand=True, padx=12, pady=12)
 
         gw_tip = "当前网络网关: %s（连上路由器 WiFi 后，在浏览器打开它即管理页）" % gw if gw else "当前未检测到网关（请确认已连接网络）"
-        content = """📖 易网通 · 快速上手
+        content = """📖 一网通 · 快速上手
 
 ▎方式一：不用路由器（最简单）
   1. 电脑连接校园网 WiFi（如 LIDA-UNIVERSITY）

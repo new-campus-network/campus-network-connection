@@ -46,7 +46,7 @@ try {
     if ($pfxPath) { Remove-Item -LiteralPath $pfxPath }
 }
 $version = (Get-Content frontend/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -replace '\.0\.0$', ''
-$archive = "dist/network-desk/易网通-Windows-x64-v$version.zip"
+$archive = "dist/network-desk/一网通-Windows-x64-v$version.zip"
 @{ product = 'NetworkDesk'; version = (Get-Content frontend/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $stage 'networkdesk-version.json')
 Compress-Archive -Path (Join-Path $stage '*.exe'), (Join-Path $stage 'networkdesk-version.json') -DestinationPath $archive -Force
 python scripts/make_checksum.py $archive

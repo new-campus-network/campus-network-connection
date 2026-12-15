@@ -1,6 +1,6 @@
 {
-  "productName": "易网通",
-  "version": "1.5.2",
+  "productName": "一网通",
+  "version": "1.5.3",
   "identifier": "com.campusnettools.networkdesk",
   "build": {
     "beforeDevCommand": "npm run dev -- --host 127.0.0.1 --port 1420 --strictPort",
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "易网通",
+        "title": "一网通",
         "width": 1200,
         "height": 800,
         "minWidth": 900,
@@ -20,7 +20,7 @@
       },
       {
         "label": "quick",
-        "title": "易网通 · 快捷窗口",
+        "title": "一网通 · 快捷窗口",
         "url": "index.html?quick=1",
         "width": 460,
         "height": 680,

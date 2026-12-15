@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-易网通 - 核心模块门面 (facade)
+一网通 - 核心模块门面 (facade)
 
 v3.0.0 起实现拆分到 core/ 包, 本文件只re-export, 保持
 `import keepalive_core` / `patch.object(keepalive_core, ...)` 旧代码可用。
@@ -27,7 +27,7 @@ from core import config, netinfo, router, sysutils  # noqa: F401
 
 
 APP_VERSION = "5.7.0"
-APP_NAME = "易网通"
+APP_NAME = "一网通"
 
 
 def collect_diagnostics():

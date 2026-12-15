@@ -1,4 +1,4 @@
-# 易网通 PWA
+# 一网通 PWA
 
 This is a static, installable browser companion for iPhone and Mac. It is intentionally not a VPN client and does not expose the authenticated LAN console.
 

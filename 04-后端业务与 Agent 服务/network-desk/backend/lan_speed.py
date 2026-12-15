@@ -177,7 +177,7 @@ def measure(params,cancelled=lambda:False):
         conn.request('GET','/health',headers={'Authorization':'Bearer '+code})
         response=conn.getresponse();body=response.read(1025);payload+=len(body)
         if response.status!=200 or len(body)>1024 or json.loads(body).get('protocol')!='networkdesk-lan-v1':
-            raise ValueError('请连接易网通的内网测速服务。')
+            raise ValueError('请连接一网通的内网测速服务。')
     finally:conn.close()
     for _ in range(6):latencies.append(get('/__down?bytes=0',0)[1]*1000)
     def load_probe():

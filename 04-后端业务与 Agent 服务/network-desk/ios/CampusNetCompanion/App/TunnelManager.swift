@@ -67,7 +67,7 @@ final class TunnelManager: ObservableObject {
             ikev2.includeAllNetworks = true
 
             manager.protocolConfiguration = ikev2
-            manager.localizedDescription = "易网通 · \(enrollment.deviceName)"
+            manager.localizedDescription = "一网通 · \(enrollment.deviceName)"
             manager.isEnabled = true
             manager.isOnDemandEnabled = false
 
@@ -133,7 +133,7 @@ final class TunnelManager: ObservableObject {
                 state = .unpaired
                 return
             }
-            let label = manager.localizedDescription ?? "易网通"
+            let label = manager.localizedDescription ?? "一网通"
             let device = label.components(separatedBy: " · ").last ?? label
             configuration = Configuration(deviceName: device, serverAddress: server,
                                            username: username)

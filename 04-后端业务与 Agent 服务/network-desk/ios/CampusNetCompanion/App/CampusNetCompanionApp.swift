@@ -16,7 +16,7 @@ struct CompanionHome: View {
             VStack(spacing: 20) {
                 Image(systemName: "network.badge.shield.half.filled")
                     .font(.system(size: 60)).foregroundStyle(.blue)
-                Text("易网通").font(.largeTitle.bold())
+                Text("一网通").font(.largeTitle.bold())
                 Text("使用 iPhone 系统 IKEv2 VPN").foregroundStyle(.secondary)
                 statusCard
                 Button("导入 Mac 设备配置", systemImage: "square.and.arrow.down") {

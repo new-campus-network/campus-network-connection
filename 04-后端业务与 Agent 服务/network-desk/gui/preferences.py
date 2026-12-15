@@ -51,7 +51,7 @@ class PreferencesMixin:
     def export_config(self):
         path = filedialog.asksaveasfilename(
             title="导出配置", defaultextension=".json",
-            initialfile="易网通配置.json",
+            initialfile="一网通配置.json",
             filetypes=[("JSON 配置", "*.json")])
         if not path:
             return
@@ -228,7 +228,7 @@ class PreferencesMixin:
 
         ttk.Label(card, text="系统通知", style="Section.TLabel").pack(anchor="w")
         master_notify = ttk.Checkbutton(
-            card, text="允许易网通发送通知", variable=var_notify,
+            card, text="允许一网通发送通知", variable=var_notify,
             style="Checkmark.TCheckbutton")
         master_notify.pack(
             anchor="w", pady=(8, 4))

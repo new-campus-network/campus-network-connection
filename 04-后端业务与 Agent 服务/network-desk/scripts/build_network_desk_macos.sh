@@ -19,7 +19,7 @@ python_bin="${PYTHON_BIN:-python3.12}"
   cd frontend
   npm run tauri -- build --config src-tauri/bundle.macos.json -- --locked
 )
-bundle=frontend/src-tauri/target/release/bundle/macos/易网通.app
+bundle=frontend/src-tauri/target/release/bundle/macos/一网通.app
 # The one-file bootloader loads Python from its extraction directory. Keep the
 # main Tauri binary's hardened signature, and ad-hoc sign the sidecar without
 # library validation before sealing the enclosing bundle again.
@@ -28,6 +28,6 @@ codesign --force --sign - --preserve-metadata=entitlements,requirements,flags "$
 codesign --verify --deep --strict "$bundle"
 mkdir -p dist/network-desk
 version=$("$python_bin" -c 'import json; print(json.load(open("frontend/src-tauri/tauri.conf.json"))["version"])')
-archive="dist/network-desk/易网通-macOS-arm64-v${version%.0.0}.zip"
+archive="dist/network-desk/一网通-macOS-arm64-v${version%.0.0}.zip"
 "$python_bin" scripts/archive_network_macos.py "$bundle" "$archive"
 "$python_bin" scripts/make_checksum.py "$archive"

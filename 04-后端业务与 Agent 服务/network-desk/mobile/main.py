@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""易网通 · 手机版 (Android / Kivy)
+"""一网通 · 手机版 (Android / Kivy)
 
 手机直连校园网 WiFi 时:
 - 一键登录 Dr.COM (复用桌面端 core.auth 的登录实现)
@@ -56,7 +56,7 @@ from startup_status import initial_network_status  # noqa: E402
 _FONT_PATH = os.path.join(_HERE, "assets", "NotoSansSC.ttf")
 _FONT_NAME = _FONT_PATH if os.path.isfile(_FONT_PATH) else "Roboto"
 
-APP_TITLE = "易网通"
+APP_TITLE = "一网通"
 METHODS = [("cmcc", "移动"), ("unicom", "联通"), ("teacher", "教师")]
 BG = (0.043, 0.071, 0.125, 1)
 CARD = (0.075, 0.114, 0.180, 1)
@@ -375,7 +375,7 @@ class CampusNetMobile(App):
             argument = json.dumps({"profile_path": self._cfg_path,
                                    "state_path": self._guard_state_path},
                                   ensure_ascii=False)
-            service.start(activity, "icon", "易网通",
+            service.start(activity, "icon", "一网通",
                           "校园网保活正在运行", argument)
             self._android_guard_requested = True
             self.workspace.btn_guard.text = "停止保活"

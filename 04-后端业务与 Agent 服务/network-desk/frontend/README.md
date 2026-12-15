@@ -1,4 +1,4 @@
-# 易网通桌面前端预览
+# 一网通桌面前端预览
 
 ```sh
 cd frontend
@@ -51,4 +51,4 @@ ZIP 包含应用及内置 Python 服务，启动时无需源码、虚拟环境�
 
 Windows x64 使用便携 ZIP。解压到可写文件夹后打开 `NetworkDesk.exe`，并保留同目录的 `network-sidecar.exe`。系统需要 WebView2 Runtime。Windows构建使用配置的稳定项目自签名身份（Secrets）；运行时可能显示SmartScreen提示，最终包必须验签。
 
-GitHub的 **易网通桌面端打包** 工作流构建两端候选包，并支持network-desk-v*标签。当前已发布macOS1.2.0预览版，当前开发候选为1.2.1；版本与资产后缀以实际配置/脚本为准。完整命令、签名、更新与访问边界见[发布指引](../docs/RELEASE.md)。最新Windows构建仍需资源恢复后验收，不能沿用旧版通过结论。
+GitHub的 **一网通桌面端打包** 工作流构建两端候选包，并支持network-desk-v*标签。当前已发布macOS1.2.0预览版，当前开发候选为1.2.1；版本与资产后缀以实际配置/脚本为准。完整命令、签名、更新与访问边界见[发布指引](../docs/RELEASE.md)。最新Windows构建仍需资源恢复后验收，不能沿用旧版通过结论。

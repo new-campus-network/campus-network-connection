@@ -133,7 +133,7 @@ class DaemonCtlMixin:
     def export_diag(self):
         """诊断导出: 先选择保存位置，再生成网络状态/脱敏档案/日志。"""
         import datetime
-        default_name = "易网通诊断_%s.txt" % datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        default_name = "一网通诊断_%s.txt" % datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         fname = filedialog.asksaveasfilename(
             title="保存诊断报告",
             defaultextension=".txt",
@@ -183,7 +183,7 @@ class DaemonCtlMixin:
                 return
             if HAS_TRAY and getattr(self, "_tray", None):
                 try:
-                    self._tray.notify(text, "易网通")
+                    self._tray.notify(text, "一网通")
                     return
                 except Exception:
                     pass
@@ -325,7 +325,7 @@ class DaemonCtlMixin:
             if mode == "wifi" and not ssid and not getattr(self, "_ssid_hint_logged", False):
                 self._ssid_hint_logged = True
                 self._log("提示: WiFi 名被 macOS 隐私机制隐藏, 无法按 WiFi 自动匹配档案。"
-                          "开启定位后可恢复: 系统设置 → 隐私与安全性 → 定位服务 → 勾选易网通")
+                          "开启定位后可恢复: 系统设置 → 隐私与安全性 → 定位服务 → 勾选一网通")
         threading.Thread(target=work, daemon=True).start()
 
 

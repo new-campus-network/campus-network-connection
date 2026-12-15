@@ -17,7 +17,7 @@ class UpdateTests(unittest.TestCase):
     def test_unflagged_utf8_macos_app_name_is_read_consistently(self):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'unicode.zip'
-            filename='易网通.app/Contents/Info.plist'
+            filename='一网通.app/Contents/Info.plist'
             placeholder='q'*len(filename.encode('utf-8'))
             with ZipFile(path,'w') as archive:archive.writestr(placeholder,b'fixture')
             path.write_bytes(path.read_bytes().replace(placeholder.encode(),filename.encode('utf-8')))
@@ -25,11 +25,11 @@ class UpdateTests(unittest.TestCase):
     def test_new_archive_is_compatible_with_old_reader_and_keeps_executable_mode(self):
         from scripts.archive_network_macos import archive_app
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);app=root/'易网通.app';binary=app/'Contents/MacOS/network-desk'
+            root=Path(directory);app=root/'一网通.app';binary=app/'Contents/MacOS/network-desk'
             binary.parent.mkdir(parents=True);binary.write_bytes(b'fixture');binary.chmod(0o755)
             archive=root/'app.zip';archive_app(app,archive)
             with ZipFile(archive) as reader:
-                entry=reader.getinfo('易网通.app/Contents/MacOS/network-desk')
+                entry=reader.getinfo('一网通.app/Contents/MacOS/network-desk')
                 self.assertTrue(entry.flag_bits & 0x800)
                 if os.name != 'nt':
                     self.assertEqual((entry.external_attr>>16)&0o777,0o755)

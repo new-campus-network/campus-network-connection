@@ -1,4 +1,4 @@
-name: 易网通桌面端打包
+name: 一网通桌面端打包
 
 on:
   workflow_dispatch:
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: network-desk-${{ matrix.target }}
-          path: "04-后端业务与 Agent 服务/network-desk/dist/network-desk/易网通-*"
+          path: "04-后端业务与 Agent 服务/network-desk/dist/network-desk/一网通-*"
           if-no-files-found: error
 
   distribute:
@@ -100,18 +100,18 @@ jobs:
           mac="Yiwangtong-macOS-arm64-$version.zip"
           win="Yiwangtong-Windows-x64-$version.zip"
           for platform in macOS-arm64 Windows-x64; do
-            local_name="易网通-$platform-$version.zip"
+            local_name="一网通-$platform-$version.zip"
             release_name="Yiwangtong-$platform-$version.zip"
             sha256sum --check "$local_name.sha256"
             mv "$local_name" "$release_name"
             sha256sum "$release_name" > "$release_name.sha256"
           done
           gh release create "$GITHUB_REF_NAME" \
-            "$mac#易网通-macOS-arm64-$version.zip" "$mac.sha256#易网通-macOS-arm64-$version.zip.sha256" \
-            "$win#易网通-Windows-x64-$version.zip" "$win.sha256#易网通-Windows-x64-$version.zip.sha256" \
+            "$mac#一网通-macOS-arm64-$version.zip" "$mac.sha256#一网通-macOS-arm64-$version.zip.sha256" \
+            "$win#一网通-Windows-x64-$version.zip" "$win.sha256#一网通-Windows-x64-$version.zip.sha256" \
             --verify-tag --latest \
-            --title "易网通 $version" --notes-file - <<'NOTES'
-          - macOS（Apple Silicon）：解压并打开「易网通.app」。采用 ad-hoc 签名。若 Gatekeeper 阻止首次运行，可在确认来源后到「系统设置 → 隐私与安全性」选择「仍要打开」。
+            --title "一网通 $version" --notes-file - <<'NOTES'
+          - macOS（Apple Silicon）：解压并打开「一网通.app」。采用 ad-hoc 签名。若 Gatekeeper 阻止首次运行，可在确认来源后到「系统设置 → 隐私与安全性」选择「仍要打开」。
           - Windows（x64）：解压整个 ZIP 到可写文件夹，双击 NetworkDesk.exe。保留同目录的 network-sidecar.exe。采用自签名，首次运行可能显示 SmartScreen 提示。
           - 两端均内置 Python 服务，ZIP 附 SHA-256 校验文件。Windows 需要 Microsoft Edge WebView2 Runtime。
           NOTES

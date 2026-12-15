@@ -88,7 +88,7 @@ class InternetSharing(SharedProxy):
                     body=('function FindProxyForURL(url,host){return "PROXY %s:%d";}'%(host,self.port)).encode()
                     mime=b'application/x-ns-proxy-autoconfig'
                 else:
-                    body=('易网通 HTTP 共享\n代理地址 %s:%d\nPAC http://%s:%d/proxy.pac\n'
+                    body=('一网通 HTTP 共享\n代理地址 %s:%d\nPAC http://%s:%d/proxy.pac\n'
                           '请在电脑上批准设备 IP。用户名 networkdesk，密码请向电脑使用者索取。\n'
                           '本入口不提供应用管理或其他本机服务。'%(host,self.port,host,self.port)).encode()
                     mime=b'text/plain; charset=utf-8'

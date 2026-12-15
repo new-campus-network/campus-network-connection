@@ -1,7 +1,7 @@
 [app]
 
 # (str) Title of your application
-title = 易网通
+title = 一网通
 icon.filename = assets/network-desk.png
 
 # (str) Package name
