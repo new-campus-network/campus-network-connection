@@ -53,7 +53,7 @@ jobs:
         if: github.ref_type == 'tag'
         shell: bash
         run: |
-          version=$(python -c 'import json; print(json.load(open("frontend/src-tauri/tauri.conf.json"))["version"])')
+          version=$(python -c 'import json; print(json.load(open("frontend/src-tauri/tauri.conf.json", encoding="utf-8"))["version"])')
           test "$GITHUB_REF_NAME" = "network-desk-v${version%.0.0}"
       - name: Verify contracts and backend
         shell: bash
