@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Continue'
 Set-Location (Join-Path $PSScriptRoot '..')
 
 python -m PyInstaller --noconfirm --clean --onefile --name network-sidecar `
-    --icon frontend/src-tauri/icons/icon.ico `
+    --icon "$(Resolve-Path frontend/src-tauri/icons/icon.ico)" `
     --distpath build/network-desk-windows --workpath build/network-sidecar `
     --specpath build/network-sidecar --paths . `
     --add-data "$(Resolve-Path contract/schema.json):contract" `
