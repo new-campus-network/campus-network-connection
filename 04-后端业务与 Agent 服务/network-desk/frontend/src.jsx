@@ -131,7 +131,7 @@ function App({ desktop }) {
   if (quick && desktop) return <QuickDesk live={live}/>;
   return <div className={`shell ${page === 'agent' ? 'agent-workspace' : ''} ${quick?'quick-shell':''}`}>
     <aside className="sidebar">
-      <div className="brand"><img className="brand-mark" src="/network-desk.svg" width="40" height="40" alt="上网通图标"/><div>上网通<small>NETWORK DESK</small></div></div>
+      <div className="brand"><img className="brand-mark" src="/network-desk.svg" width="40" height="40" alt="易网通图标"/><div>易网通</div></div>
       {scene && <>
       <div className="nav-caption">工作区</div>
       <nav aria-label="工作区">
@@ -296,7 +296,7 @@ function App({ desktop }) {
         {desktop && page === 'proxy' && <ProxyPanel sceneRevision={live.status?.sceneRevision} onCheck={() => live.start('sharing_check')}/> }
         {(page !== 'agent' && (!desktop || !['proxy', 'settings', 'history', 'campus', 'diagnosis', 'speed'].includes(page))) && <FeatureSections page={page} campus={campus} desktop={desktop}/>}
         </>}
-        <footer><span><ShieldCheck size={15}/> {desktop ? '本机服务 · 实时检测' : '演示模式 · 使用模拟数据'}</span><span>{desktop ? '上网通' : '桌面界面 · 评审版'}</span></footer>
+        <footer><span><ShieldCheck size={15}/> {desktop ? '本机服务 · 实时检测' : '演示模式 · 使用模拟数据'}</span><span>{desktop ? '易网通' : '桌面界面 · 评审版'}</span></footer>
       </div>
     </main>
   </div>;

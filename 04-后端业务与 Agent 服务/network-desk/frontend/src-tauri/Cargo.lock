@@ -2152,7 +2152,7 @@ dependencies = [
 
 [[package]]
 name = "network-desk"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "hex",
  "hmac",

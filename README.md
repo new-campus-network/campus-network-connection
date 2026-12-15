@@ -1,20 +1,20 @@
-> 2026-11-13 发布状态：**1.5.1 已发布到 [GitHub Release](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.5.1)**。官网已迁至 GitHub Pages，提供 1.5.1 下载。详见 [发布记录](./01-需求与架构设计/项目文档/个人网络助手-1.5.1发布记录.md)。
+> 2026-11-13 发布状态：**1.5.1 已发布到 [GitHub Release](https://github.com/new-campus-network/yiwangtong/releases/tag/network-desk-v1.5.1)**。官网已迁至 GitHub Pages，提供 1.5.1 下载。详见 [发布记录](./01-需求与架构设计/项目文档/个人网络助手-1.5.1发布记录.md)。
 
 > 2026-11-13：Bug v4 三项修复交付 **1.5.1 本地候选版**。见 [v4 修复与验收](./01-需求与架构设计/项目文档/个人网络助手-Bug修复与验收-v4.md)。
 
 > 2026-11-12：Bug v3 已完成 macOS 修复，当前本地候选版 **1.5.0**。见 [Bug v3 修复与验收](./01-需求与架构设计/项目文档/个人网络助手-Bug修复与验收-v3.md)。本轮未发布 GitHub Release 或更新官网。
 
-# 上网通
+# 易网通
 
 新版面向个人校园网和家庭 Wi-Fi 用户，支持场景切换、检查修复、校园连接、互联网/内网测速、代理共享、报告及受控 Agent。NAS、远程控制不纳入新版，路由器专项暂缓。
 
 当前桌面开发候选为 **1.2.1**；Android候选为 **5.7.0**，iOS提供原生Xcode工程。最新跨平台构建受GitHub Actions月度包含额度耗尽及额外预算为零影响，不能当成正式发布版本。
 
-- [需求 PRD v5](./01-需求与架构设计/项目文档/产品需求文档-上网通-PRD-v5.md) · [功能 v5](./01-需求与架构设计/项目文档/个人网络助手-功能框架-v5.md) · [技术 v7](./01-需求与架构设计/项目文档/个人网络助手-技术框架-v7.md)
+- [需求 PRD v5](./01-需求与架构设计/项目文档/产品需求文档-个人网络助手-PRD-v5.md) · [功能 v5](./01-需求与架构设计/项目文档/个人网络助手-功能框架-v5.md) · [技术 v7](./01-需求与架构设计/项目文档/个人网络助手-技术框架-v7.md)
 - [开发框架 v3](./01-需求与架构设计/项目文档/个人网络助手-分会话开发框架-v3.md) · [实现与验收 v8](./01-需求与架构设计/项目文档/个人网络助手-开发实施与验收记录-v8.md)
-- [新版私有仓库](https://github.com/new-campus-network/campus-network-connection) · [开发草稿 PR](https://github.com/new-campus-network/campus-network-connection/pull/3)
+- [新版私有仓库](https://github.com/new-campus-network/yiwangtong) · [开发草稿 PR](https://github.com/new-campus-network/yiwangtong/pull/3)
 
-本轮已发布 [macOS 1.2.0 预览版](https://github.com/new-campus-network/campus-network-connection/releases/tag/network-desk-v1.2.0)，[官网](https://shangwangtong.nanyuai.top)提供公开下载。其他平台状态以官网和验收记录为准。
+本轮已发布 [macOS 1.2.0 预览版](https://github.com/new-campus-network/yiwangtong/releases/tag/network-desk-v1.2.0)，[官网](https://yiwangtong.nanyuai.top)提供公开下载。其他平台状态以官网和验收记录为准。
 
 开发交接：[分层任务看板 v1](./01-需求与架构设计/项目文档/个人网络助手-分层任务看板-v1.md) · [契约与工具交接 v1](./01-需求与架构设计/项目文档/个人网络助手-契约与工具交接-v1.md)。
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "shangwangtong-pwa-shell-v1";
+const CACHE_NAME = "yiwangtong-pwa-shell-v1";
 const APP_SHELL = [
   "./",
   "./index.html",

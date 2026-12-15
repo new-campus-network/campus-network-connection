@@ -294,7 +294,7 @@ async fn network(
         match operation.as_str() {
             "open_release" => {
                 use tauri_plugin_opener::OpenerExt;
-                app.opener().open_url("https://github.com/new-campus-network/campus-network-connection/releases", None::<&str>)
+                app.opener().open_url("https://github.com/new-campus-network/yiwangtong/releases", None::<&str>)
                     .map_err(|_| "无法打开系统浏览器")?;
                 Ok(json!({"opened": true}))
             }
@@ -327,7 +327,7 @@ async fn network(
                 } else { Ok(json!({"saved":false})) }
             }
             "restore_data_backup" => {
-                if let Some(file)=app.dialog().file().add_filter("Network Desk database", &["sqlite3","db","backup"]).blocking_pick_file() {
+                if let Some(file)=app.dialog().file().add_filter("易网通数据库", &["sqlite3","db","backup"]).blocking_pick_file() {
                     let source=file.into_path().map_err(|_| "无法读取所选备份")?;
                     if !app.dialog().message("恢复本机数据备份并重启服务。当前数据会保留为恢复前副本；校园网络绑定须重新验证，云端发送会关闭。仅选择可信备份。").parent(&window).buttons(MessageDialogButtons::OkCancel).blocking_show() { return Ok(Value::Null); }
                     service.request(Method::POST,"/v1/data/restore",Some(json!({"path":source})))?;
@@ -337,7 +337,7 @@ async fn network(
             }
             "stage_update" => {
                 let hash = payload["sha256"].as_str().ok_or("INVALID_INPUT")?;
-                if let Some(file) = app.dialog().file().add_filter("Network Desk ZIP", &["zip"]).blocking_pick_file() {
+                if let Some(file) = app.dialog().file().add_filter("易网通 ZIP", &["zip"]).blocking_pick_file() {
                     let path = file.into_path().map_err(|_| "无法读取所选文件")?;
                     service.request(Method::POST, "/v1/update/stage", Some(json!({"path":path,"sha256":hash})))
                 } else { Ok(Value::Null) }
@@ -501,7 +501,7 @@ fn main() {
                     if let Some(items) = value["notifications"].as_array() {
                         for item in items {
                             let _ = handle.notification().builder()
-                                .title(item["title"].as_str().unwrap_or("上网通"))
+                                .title(item["title"].as_str().unwrap_or("易网通"))
                                 .body(item["body"].as_str().unwrap_or("网络状态变化"))
                                 .show();
                         }
@@ -509,11 +509,11 @@ fn main() {
                 }
             });
             use tauri::menu::{Menu, MenuItem};
-            let show = MenuItem::with_id(app, "show", "打开上网通", true, None::<&str>)?;
+            let show = MenuItem::with_id(app, "show", "打开易网通", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出并停止后台服务", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
             let mut tray = tauri::tray::TrayIconBuilder::with_id("networkdesk")
-                .tooltip("上网通").menu(&menu).show_menu_on_left_click(false)
+                .tooltip("易网通").menu(&menu).show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray,event| {
                     if let tauri::tray::TrayIconEvent::Click { button:tauri::tray::MouseButton::Left, button_state:tauri::tray::MouseButtonState::Up, .. }=event {
                         if let Some(quick)=tray.app_handle().get_webview_window("quick") {

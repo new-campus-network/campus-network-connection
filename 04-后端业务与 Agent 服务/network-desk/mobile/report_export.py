@@ -4,7 +4,7 @@ import json
 
 def report_text(scene, records):
     from privacy import redact_value
-    return json.dumps({'product':'上网通','scene':scene,
+    return json.dumps({'product':'易网通','scene':scene,
                        'records':redact_value([r for r in records if r.get('scene')==scene])},
                       ensure_ascii=False,indent=2)
 

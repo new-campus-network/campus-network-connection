@@ -21,7 +21,7 @@ def log(msg):
     return line
 
 
-def send_system_notification(text, title="校园网连接管家"):
+def send_system_notification(text, title="易网通"):
     """发送系统通知；失败时由界面回退到运行日志。"""
     if not common.IS_MACOS:
         return False

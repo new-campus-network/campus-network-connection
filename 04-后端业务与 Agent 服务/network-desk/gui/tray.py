@@ -63,7 +63,7 @@ class TrayMixin:
                 import io
                 buffer = io.BytesIO()
                 self._make_tray_icon().save(buffer, format="PNG")
-                self._tray = MacTray("上网通", self._show_from_tray, self._quit_from_tray,
+                self._tray = MacTray("易网通", self._show_from_tray, self._quit_from_tray,
                                      image_png=buffer.getvalue())
                 return True
             except Exception as e:
@@ -77,7 +77,7 @@ class TrayMixin:
                 pystray.MenuItem("打开主界面", self._show_from_tray),
                 pystray.MenuItem("退出", self._quit_from_tray))
             self._tray = pystray.Icon("CampusNetManager", self._make_tray_icon(),
-                                      "校园网连接管家", menu)
+                                      "易网通", menu)
             threading.Thread(target=self._tray.run, daemon=True).start()
             return True
         return False

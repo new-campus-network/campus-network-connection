@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 从仓库内的 Python 环境运行上网通检查与构建。
+# 从仓库内的 Python 环境运行易网通检查与构建。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOCAL="$ROOT/12-本地运行"
@@ -22,6 +22,6 @@ case "${1:-check}" in
     CNM_LOCAL_CONFIG_DIR="$test_root" CNM_LOCAL_LOG_DIR="$test_root" "$PYTHON" -m unittest discover -s tests
     ;;
   web) npm --prefix frontend run build ;;
-  open) exec open "$LOCAL/构建产物/桌面 Rust/release/bundle/macos/个人网络助手.app" ;;
+  open) exec open "$LOCAL/构建产物/桌面 Rust/release/bundle/macos/易网通.app" ;;
   *) echo "用法：bash 12-本地运行/开发.sh [setup|check|web|open]" >&2; exit 2 ;;
 esac

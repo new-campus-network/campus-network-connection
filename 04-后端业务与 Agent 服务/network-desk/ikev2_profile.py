@@ -116,7 +116,7 @@ class IKEv2ProfileController:
             "PayloadVersion": 1,
             "PayloadIdentifier": "com.campusnettools.ikev2.ca." + root_uuid.lower(),
             "PayloadUUID": root_uuid,
-            "PayloadDisplayName": "校园网连接管家 IKEv2 网关证书",
+            "PayloadDisplayName": "易网通 IKEv2 网关证书",
             "PayloadCertificateFileName": "campusnet-ikev2-ca.cer",
             "PayloadContent": self.ca_certificate_der,
         }
@@ -125,7 +125,7 @@ class IKEv2ProfileController:
             "PayloadVersion": 1,
             "PayloadIdentifier": "com.campusnettools.ikev2.ca-profile." + profile_uuid.lower(),
             "PayloadUUID": profile_uuid,
-            "PayloadDisplayName": "校园网连接管家 IKEv2 根证书",
+            "PayloadDisplayName": "易网通 IKEv2 根证书",
             "PayloadDescription": "仅安装用于验证校园网 IKEv2 网关身份的根证书，不含 VPN 账号或密码。",
             "PayloadContent": [certificate],
         }
@@ -139,7 +139,7 @@ class IKEv2ProfileController:
             "PayloadVersion": 1,
             "PayloadIdentifier": "com.campusnettools.ikev2.ca." + root_uuid.lower(),
             "PayloadUUID": root_uuid,
-            "PayloadDisplayName": "校园网连接管家 IKEv2 网关证书",
+            "PayloadDisplayName": "易网通 IKEv2 网关证书",
             "PayloadCertificateFileName": "campusnet-ikev2-ca.cer",
             "PayloadContent": self.ca_certificate_der,
         }
@@ -165,8 +165,8 @@ class IKEv2ProfileController:
             "PayloadVersion": 1,
             "PayloadIdentifier": "com.campusnettools.ikev2.vpn." + vpn_uuid.lower(),
             "PayloadUUID": vpn_uuid,
-            "PayloadDisplayName": "校园网连接管家 · " + device_name,
-            "UserDefinedName": "校园网连接管家 · " + device_name,
+            "PayloadDisplayName": "易网通 · " + device_name,
+            "UserDefinedName": "易网通 · " + device_name,
             "VPNType": "IKEv2",
             "IKEv2": ikev2,
             "DNS": {"ServerAddresses": list(self.dns_servers)},
@@ -176,7 +176,7 @@ class IKEv2ProfileController:
             "PayloadVersion": 1,
             "PayloadIdentifier": "com.campusnettools.ikev2.profile." + profile_uuid.lower(),
             "PayloadUUID": profile_uuid,
-            "PayloadDisplayName": "校园网连接管家 IKEv2 · " + device_name,
+            "PayloadDisplayName": "易网通 IKEv2 · " + device_name,
             "PayloadDescription": "仅用于连接此 Mac 的本地 IKEv2 网关。移除描述文件即可撤销手机端配置。",
             "PayloadContent": [certificate, vpn],
         }

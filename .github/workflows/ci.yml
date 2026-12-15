@@ -164,7 +164,7 @@ jobs:
           packages=(
             "CampusNetManager-macOS-arm64-${GITHUB_REF_NAME}.zip"
             "CampusNetManager-${GITHUB_REF_NAME}-win64.exe"
-            "CampusNetManager-Android-${version}.apk"
+            "Yiwangtong-Android-${version}.apk"
           )
           assets=()
           for package in "${packages[@]}"; do

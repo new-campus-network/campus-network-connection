@@ -10,11 +10,14 @@ python -m PyInstaller --noconfirm --clean --onefile --name network-sidecar `
     --add-data "$(Resolve-Path contract/schema.json):contract" `
     --add-data "$(Resolve-Path contract/fixtures.json):contract" `
     --add-data "$(Resolve-Path contract/agent-tools.json):contract" backend/sidecar.py
+if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
 
 npm --prefix frontend run tauri -- build --no-bundle -- --locked
+if ($LASTEXITCODE -ne 0) { throw 'Tauri build failed' }
 
 $stage = New-Item -ItemType Directory -Force dist/network-desk/windows
-Copy-Item frontend/src-tauri/target/release/network-desk.exe (Join-Path $stage NetworkDesk.exe)
+$targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'frontend/src-tauri/target' }
+Copy-Item (Join-Path $targetDir 'release/network-desk.exe') (Join-Path $stage NetworkDesk.exe) -ErrorAction Stop
 Copy-Item build/network-desk-windows/network-sidecar.exe $stage
 $pfxPath = $null
 if ($env:NETWORK_DESK_WINDOWS_PFX -and $env:NETWORK_DESK_WINDOWS_PFX_PASSWORD) {
@@ -43,7 +46,7 @@ try {
     if ($pfxPath) { Remove-Item -LiteralPath $pfxPath }
 }
 $version = (Get-Content frontend/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -replace '\.0\.0$', ''
-$archive = "dist/network-desk/NetworkDesk-Windows-x64-v$version.zip"
+$archive = "dist/network-desk/易网通-Windows-x64-v$version.zip"
 @{ product = 'NetworkDesk'; version = (Get-Content frontend/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $stage 'networkdesk-version.json')
 Compress-Archive -Path (Join-Path $stage '*.exe'), (Join-Path $stage 'networkdesk-version.json') -DestinationPath $archive -Force
 python scripts/make_checksum.py $archive

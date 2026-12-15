@@ -1,4 +1,4 @@
-# CampusNetManager PWA
+# 易网通 PWA
 
 This is a static, installable browser companion for iPhone and Mac. It is intentionally not a VPN client and does not expose the authenticated LAN console.
 
@@ -19,7 +19,7 @@ Do not place account credentials, enrollment JSON, private keys, or per-device `
 
 ## Hosting
 
-GitHub Pages deployment is defined in `.github/workflows/pwa-pages.yml` and only deploys from `main`. The repository uses GitHub Actions as its Pages publishing source. The public site is available at <https://campusnettools.github.io/campus-net-manager/>. Initial deployment run `39140936549` completed successfully on 2026-10-18; the page, manifest, and service worker were opened from the public HTTPS site.
+GitHub Pages deployment is defined in `.github/workflows/pwa-pages.yml` and only deploys from `main`. The repository uses GitHub Actions as its Pages publishing source. The public site is available at <https://yiwangtong.nanyuai.top/>. Initial deployment run `39140936549` completed successfully on 2026-10-18; the page, manifest, and service worker were opened from the public HTTPS site.
 
 The page is public static project documentation/download navigation, not a hosted software service. GitHub Pages has limits and is not a permanence or uptime guarantee. Offline behavior and add-to-home-screen installation still need a real iPhone/Mac device check.
 

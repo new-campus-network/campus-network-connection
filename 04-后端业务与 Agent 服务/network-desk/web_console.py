@@ -33,7 +33,7 @@ PAGE = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>校园网连接管家 · 控制台</title>
+<title>易网通 · 控制台</title>
 <style>
 :root { --bg:#0b1220; --card:#131d2e; --card2:#1b2940; --border:#2a3a53;
         --fg:#f3f7fc; --muted:#8fa1ba; --accent:#4f7cff; --green:#32c48d;
@@ -67,7 +67,7 @@ pre { background: var(--card2); border-radius: 8px; padding: 10px; font-size: 11
 </style>
 </head>
 <body>
-<h1>校园网连接管家 · 控制台</h1>
+<h1>易网通 · 控制台</h1>
 <div class="sub" id="ver"></div>
 
 <div class="card"><h2>运行状态</h2><div id="status">加载中…</div></div>
@@ -189,7 +189,7 @@ KEY_ENTRY_HTML = """<!DOCTYPE html>
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>校园网连接管家 · 控制台</title>
+<title>易网通 · 控制台</title>
 <style>
 :root { --bg:#0b1220; --card:#131d2e; --card2:#1b2940; --border:#2a3a53;
         --fg:#f3f7fc; --muted:#8fa1ba; --accent:#4f7cff; --red:#f06478; }
@@ -212,7 +212,7 @@ button { background: var(--accent); color: #fff; border: none; border-radius: 8p
 </style>
 </head>
 <body>
-<h1>校园网连接管家 · 控制台</h1>
+<h1>易网通 · 控制台</h1>
 <div class="sub">在电脑上 App 窗口里点「复制访问口令」并粘贴到下方（口令已包含在二维码链接里，扫码可跳过这一步）。</div>
 <div class="card">
   <label for="key">访问口令</label>

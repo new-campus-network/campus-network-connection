@@ -250,7 +250,7 @@ jobs:
           test -n "$apk"
           suffix="-debug"
           if [[ "$SIGNED_BUILD" == "true" ]]; then suffix=""; fi
-          release_apk="$RUNNER_TEMP/CampusNetManager-Android-${app_version}${suffix}.apk"
+          release_apk="$RUNNER_TEMP/Yiwangtong-Android-${app_version}${suffix}.apk"
           cp "$apk" "$release_apk"
           python scripts/make_checksum.py "$release_apk"
 
@@ -293,17 +293,17 @@ jobs:
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-android' || '校园网连接管家-android-api36-debug-apk' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-android' || '易网通-android-api36-debug-apk' }}
           if-no-files-found: error
           path: |
-            ${{ runner.temp }}/CampusNetManager-Android-*.apk
-            ${{ runner.temp }}/CampusNetManager-Android-*.apk.sha256
+            ${{ runner.temp }}/Yiwangtong-Android-*.apk
+            ${{ runner.temp }}/Yiwangtong-Android-*.apk.sha256
 
       - name: 上传 Android 模拟器运行证据
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: 校园网连接管家-android-api36-emulator-evidence
+          name: 易网通-android-api36-emulator-evidence
           path: |
             build_mobile/emulator-logcat.txt
             build_mobile/emulator-screen.png

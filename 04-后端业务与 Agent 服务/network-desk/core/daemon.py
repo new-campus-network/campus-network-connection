@@ -89,7 +89,7 @@ class KeepAliveDaemon(threading.Thread):
 
     def run(self):
         self._log("=" * 56)
-        self._log("校园网连接管家守护启动")
+        self._log("易网通守护启动")
         while not self._stop.is_set():
             try:
                 mode, ssid = netinfo.get_connection_mode()

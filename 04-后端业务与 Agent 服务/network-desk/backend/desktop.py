@@ -34,7 +34,7 @@ def main():
     guard = load_guard(allow_legacy_http=allow_http)
     service = NetworkService(guard, secrets.token_bytes(32))
     root = tk.Tk()
-    root.title("上网通 · 后端验收")
+    root.title("易网通 · 后端验收")
     panel = ttk.Frame(root, padding=12)
     panel.pack(fill="both", expand=True)
     output = tk.Text(panel, width=72, height=18, state="disabled", wrap="word")

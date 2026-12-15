@@ -53,7 +53,7 @@ def main():
     public.joinpath('windows-cert.sha256').write_text(fingerprint+'\n')
     if '--github' in sys.argv:
         for name,value in [('NETWORK_DESK_WINDOWS_PFX',base64.b64encode(pfx.read_bytes()).decode()),('NETWORK_DESK_WINDOWS_PFX_PASSWORD',password)]:
-            run(['gh','secret','set',name,'--repo','new-campus-network/campus-network-connection'],input=value.encode())
+            run(['gh','secret','set',name,'--repo','new-campus-network/yiwangtong'],input=value.encode())
     print(json.dumps({'certificate_sha256':fingerprint,'encrypted_backup':str(pfx),'github_configured':'--github' in sys.argv}))
 
 if __name__=='__main__':main()
